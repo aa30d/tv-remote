@@ -30,7 +30,7 @@
                 android:gravity="center"
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"
-                android:paddingVertical="16dp"
+                android:paddingVertical="14dp"
                 app:layout_scrollFlags="scroll">
 
                 <TextView
@@ -42,7 +42,7 @@
                     android:textSize="23sp"
                     android:textStyle="bold" />
 
-                <!-- Row: Refresh + Capture First Frame + Settings toggle -->
+                <!-- Row 1: Refresh + Capture Image + Settings toggle -->
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
@@ -52,55 +52,102 @@
                     <TextView
                         android:id="@+id/btnRefresh"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_action_button"
                         android:elevation="2dp"
                         android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
                         android:gravity="center"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
                         android:text="به روز رسانی"
                         android:textColor="@color/text_dark"
-                        android:textSize="13sp"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/btnCaptureFrames"
                         android:layout_width="0dp"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="6dp"
                         android:layout_marginEnd="6dp"
                         android:layout_weight="1"
                         android:background="@drawable/bg_action_button"
                         android:elevation="2dp"
                         android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
                         android:gravity="center"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
                         android:text="دریافت فریم اول"
                         android:textColor="@color/text_dark"
-                        android:textSize="13sp"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:textSize="13sp" />
 
                     <ImageButton
                         android:id="@+id/btnHeaderSettings"
-                        android:layout_width="44dp"
-                        android:layout_height="44dp"
+                        android:layout_width="42dp"
+                        android:layout_height="42dp"
                         android:layout_marginStart="2dp"
                         android:background="@drawable/bg_dark_pill"
                         android:contentDescription="تنظیمات"
-                        android:padding="10dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_settings"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:padding="10dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_settings" />
+                </LinearLayout>
+
+                <!-- Row 2: Fetch All Schedules + View Schedule -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/btnFetchAllEpg"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1.35"
+                        android:background="@drawable/bg_action_button"
+                        android:elevation="2dp"
+                        android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="8dp"
+                        android:text="دریافت جدول پخش همه شبکه‌ها"
+                        android:textColor="@color/text_dark"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:id="@+id/btnViewEpg"
+                        android:layout_width="0dp"
+                        android:layout_height="40dp"
+                        android:layout_marginStart="2dp"
+                        android:layout_weight="0.75"
+                        android:background="@drawable/bg_sheet_btn_cyan"
+                        android:elevation="2dp"
+                        android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="8dp"
+                        android:text="جدول پخش"
+                        android:textColor="@color/white"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
                 <!-- Collapsible extra options (hidden until Settings is pressed) -->
@@ -115,38 +162,38 @@
                     <TextView
                         android:id="@+id/btnEditCodes"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginBottom="8dp"
                         android:background="@drawable/bg_action_button"
                         android:elevation="2dp"
                         android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
                         android:gravity="center"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
                         android:text="ویرایش کد کانالها"
                         android:textColor="@color/text_dark"
-                        android:textSize="13sp"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/btnSelectTvModel"
                         android:layout_width="match_parent"
-                        android:layout_height="44dp"
+                        android:layout_height="42dp"
                         android:layout_marginBottom="8dp"
                         android:background="@drawable/bg_action_button"
                         android:elevation="2dp"
                         android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
                         android:gravity="center"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
                         android:text="مدل تلویزیون: Samsung"
                         android:textColor="@color/text_dark"
-                        android:textSize="13sp"
-                        android:focusable="true"
-                        android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:textSize="13sp" />
 
                     <TextView
                         android:id="@+id/btnDefaultQuality"
@@ -156,17 +203,43 @@
                         android:background="@drawable/bg_action_button"
                         android:elevation="2dp"
                         android:ellipsize="end"
+                        android:focusable="true"
+                        android:focusableInTouchMode="true"
+                        android:foreground="@drawable/fg_tv_focus"
                         android:gravity="center"
                         android:maxLines="1"
                         android:paddingHorizontal="8dp"
                         android:text="کیفیت پیش‌فرض پخش: تطبیقی (بر اساس سرعت اینترنت)"
                         android:textColor="@color/text_dark"
-                        android:textSize="12.5sp"
+                        android:textSize="12.5sp" />
+
+                    <TextView
+                        android:id="@+id/btnEpgMinDuration"
+                        android:layout_width="match_parent"
+                        android:layout_height="42dp"
+                        android:layout_marginBottom="8dp"
+                        android:background="@drawable/bg_action_button"
+                        android:elevation="2dp"
+                        android:ellipsize="end"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:maxLines="1"
+                        android:paddingHorizontal="8dp"
+                        android:text="فیلتر مدت برنامه‌ها: غیرفعال"
+                        android:textColor="@color/text_dark"
+                        android:textSize="12.5sp" />
 
-                    <!-- Frame capture source: Telewebion / Sepehr -->
+                    <!-- Image source: Telewebion Frame / Sepehr Frame / Sepehr Preview -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:text="منبع تصویر شبکه‌ها:"
+                        android:textColor="#D1E7F8"
+                        android:textSize="11.5sp" />
+
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -180,34 +253,112 @@
                             android:layout_marginEnd="4dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_sheet_btn_white"
-                            android:gravity="center"
-                            android:text="عکس از تلوبیون"
-                            android:textColor="@color/text_dark"
-                            android:textSize="12sp"
                             android:focusable="true"
                             android:focusableInTouchMode="true"
-                            android:foreground="@drawable/fg_tv_focus" />
+                            android:foreground="@drawable/fg_tv_focus"
+                            android:gravity="center"
+                            android:maxLines="2"
+                            android:paddingHorizontal="4dp"
+                            android:text="فریم تلوبیون"
+                            android:textColor="@color/text_dark"
+                            android:textSize="11.5sp" />
 
                         <TextView
                             android:id="@+id/btnFrameSourceSepehr"
                             android:layout_width="0dp"
                             android:layout_height="40dp"
+                            android:layout_marginHorizontal="2dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_sheet_btn_white"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:foreground="@drawable/fg_tv_focus"
+                            android:gravity="center"
+                            android:maxLines="2"
+                            android:paddingHorizontal="4dp"
+                            android:text="فریم سپهر"
+                            android:textColor="@color/text_dark"
+                            android:textSize="11.5sp" />
+
+                        <TextView
+                            android:id="@+id/btnFrameSourceSepehrPreview"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
                             android:layout_marginStart="4dp"
                             android:layout_weight="1"
                             android:background="@drawable/bg_sheet_btn_white"
-                            android:gravity="center"
-                            android:text="عکس از سپهر"
-                            android:textColor="@color/text_dark"
-                            android:textSize="12sp"
                             android:focusable="true"
                             android:focusableInTouchMode="true"
-                            android:foreground="@drawable/fg_tv_focus" />
+                            android:foreground="@drawable/fg_tv_focus"
+                            android:gravity="center"
+                            android:maxLines="2"
+                            android:paddingHorizontal="4dp"
+                            android:text="پیش‌نمایش سپهر"
+                            android:textColor="@color/text_dark"
+                            android:textSize="11.5sp" />
                     </LinearLayout>
+
+                    <!-- EPG Source: IRIB Conductor / Sepehr -->
+                    <TextView
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="4dp"
+                        android:text="منبع جدول پخش:"
+                        android:textColor="#D1E7F8"
+                        android:textSize="11.5sp" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginBottom="8dp"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:id="@+id/btnEpgSourceIrib"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginEnd="4dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_sheet_btn_white"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:foreground="@drawable/fg_tv_focus"
+                            android:gravity="center"
+                            android:text="پایگاه صداوسیما"
+                            android:textColor="@color/text_dark"
+                            android:textSize="12sp" />
+
+                        <TextView
+                            android:id="@+id/btnEpgSourceSepehr"
+                            android:layout_width="0dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="4dp"
+                            android:layout_weight="1"
+                            android:background="@drawable/bg_sheet_btn_white"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:foreground="@drawable/fg_tv_focus"
+                            android:gravity="center"
+                            android:text="سپهر"
+                            android:textColor="@color/text_dark"
+                            android:textSize="12sp" />
+                    </LinearLayout>
+
+                    <CheckBox
+                        android:id="@+id/chkShowNextProgram"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:buttonTint="@color/accent_cyan"
+                        android:checked="true"
+                        android:text="نمایش برنامه بعدی کنار برنامه فعلی در صفحه اصلی"
+                        android:textColor="@color/white"
+                        android:textSize="12.5sp" />
 
                     <CheckBox
                         android:id="@+id/chkTvFocus"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
+                        android:buttonTint="@color/accent_cyan"
                         android:text="حالت تلویزیون (فوکوس D-Pad)"
                         android:textColor="@color/white"
                         android:textSize="12.5sp" />
@@ -296,15 +447,15 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="10dp"
                             android:background="@drawable/bg_sheet_btn_cyan"
+                            android:focusable="true"
+                            android:focusableInTouchMode="true"
+                            android:foreground="@drawable/fg_tv_focus"
                             android:paddingHorizontal="16dp"
                             android:paddingVertical="6dp"
                             android:text="تلاش مجدد"
                             android:textColor="@color/white"
                             android:textSize="12sp"
-                            android:textStyle="bold"
-                            android:focusable="true"
-                            android:focusableInTouchMode="true"
-                            android:foreground="@drawable/fg_tv_focus" />
+                            android:textStyle="bold" />
                     </LinearLayout>
 
                     <!-- Close Button (Top Right) -->
@@ -316,11 +467,11 @@
                         android:layout_margin="8dp"
                         android:background="@drawable/bg_dark_pill"
                         android:contentDescription="بستن"
-                        android:padding="6dp"
-                        android:src="@drawable/ic_close"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:padding="6dp"
+                        android:src="@drawable/ic_close" />
 
                     <!-- Title Overlay (Top Left) -->
                     <LinearLayout
@@ -358,12 +509,12 @@
                         android:layout_gravity="center"
                         android:background="@drawable/bg_player_center_btn"
                         android:contentDescription="پخش یا توقف"
-                        android:padding="15dp"
-                        android:scaleType="fitCenter"
-                        android:src="@drawable/ic_play"
                         android:focusable="true"
                         android:focusableInTouchMode="true"
-                        android:foreground="@drawable/fg_tv_focus" />
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:padding="15dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_play" />
 
                     <!-- Bottom Controls Bar -->
                     <LinearLayout
@@ -414,12 +565,12 @@
                                 android:layout_height="34dp"
                                 android:background="@drawable/bg_remote_key"
                                 android:contentDescription="قبلی"
-                                android:padding="7dp"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/ic_prev"
                                 android:focusable="true"
                                 android:focusableInTouchMode="true"
-                                android:foreground="@drawable/fg_tv_focus" />
+                                android:foreground="@drawable/fg_tv_focus"
+                                android:padding="7dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_prev" />
 
                             <ImageButton
                                 android:id="@+id/btnPlayerPlayPause"
@@ -428,12 +579,12 @@
                                 android:layout_marginHorizontal="6dp"
                                 android:background="@drawable/bg_remote_key"
                                 android:contentDescription="پخش"
-                                android:padding="6dp"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/ic_pause"
                                 android:focusable="true"
                                 android:focusableInTouchMode="true"
-                                android:foreground="@drawable/fg_tv_focus" />
+                                android:foreground="@drawable/fg_tv_focus"
+                                android:padding="6dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_pause" />
 
                             <ImageButton
                                 android:id="@+id/btnPlayerNext"
@@ -441,12 +592,12 @@
                                 android:layout_height="34dp"
                                 android:background="@drawable/bg_remote_key"
                                 android:contentDescription="بعدی"
-                                android:padding="7dp"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/ic_next"
                                 android:focusable="true"
                                 android:focusableInTouchMode="true"
-                                android:foreground="@drawable/fg_tv_focus" />
+                                android:foreground="@drawable/fg_tv_focus"
+                                android:padding="7dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_next" />
 
                             <View
                                 android:layout_width="0dp"
@@ -460,15 +611,15 @@
                                 android:layout_height="28dp"
                                 android:layout_marginEnd="8dp"
                                 android:background="@drawable/bg_dark_pill"
+                                android:focusable="true"
+                                android:focusableInTouchMode="true"
+                                android:foreground="@drawable/fg_tv_focus"
                                 android:gravity="center"
                                 android:paddingHorizontal="10dp"
                                 android:text="تطبیقی"
                                 android:textColor="@color/white"
                                 android:textSize="11sp"
-                                android:textStyle="bold"
-                                android:focusable="true"
-                                android:focusableInTouchMode="true"
-                                android:foreground="@drawable/fg_tv_focus" />
+                                android:textStyle="bold" />
 
                             <ImageButton
                                 android:id="@+id/btnPlayerMute"
@@ -477,12 +628,12 @@
                                 android:layout_marginEnd="6dp"
                                 android:background="@drawable/bg_remote_key"
                                 android:contentDescription="صدا"
-                                android:padding="7dp"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/ic_volume_high"
                                 android:focusable="true"
                                 android:focusableInTouchMode="true"
-                                android:foreground="@drawable/fg_tv_focus" />
+                                android:foreground="@drawable/fg_tv_focus"
+                                android:padding="7dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_volume_high" />
 
                             <ImageButton
                                 android:id="@+id/btnPlayerFullscreen"
@@ -490,214 +641,180 @@
                                 android:layout_height="34dp"
                                 android:background="@drawable/bg_remote_key"
                                 android:contentDescription="تمام صفحه"
-                                android:padding="7dp"
-                                android:scaleType="fitCenter"
-                                android:src="@drawable/ic_expand"
                                 android:focusable="true"
                                 android:focusableInTouchMode="true"
-                                android:foreground="@drawable/fg_tv_focus" />
+                                android:foreground="@drawable/fg_tv_focus"
+                                android:padding="7dp"
+                                android:scaleType="fitCenter"
+                                android:src="@drawable/ic_expand" />
                         </LinearLayout>
                     </LinearLayout>
                 </FrameLayout>
             </FrameLayout>
         </com.google.android.material.appbar.AppBarLayout>
 
-        <!-- Channels Grid + Top Action Buttons Header -->
+        <!-- Channels Grid -->
         <androidx.recyclerview.widget.RecyclerView
             android:id="@+id/channelsRecycler"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:clipToPadding="false"
+            android:focusable="true"
+            android:focusableInTouchMode="false"
             android:overScrollMode="never"
             android:paddingHorizontal="6dp"
-            android:paddingBottom="125dp"
-            app:layout_behavior="@string/appbar_scrolling_view_behavior"
-            android:focusable="true"
-            android:focusableInTouchMode="false" />
+            android:paddingBottom="96dp"
+            app:layout_behavior="@string/appbar_scrolling_view_behavior" />
 
     </androidx.coordinatorlayout.widget.CoordinatorLayout>
 
-    <!-- Floating Remote Control Overlay System (Bottom Center) -->
+    <!-- Expanded Remote Controls Panel (Anchored beside vertical corner bar) -->
     <LinearLayout
-        android:id="@+id/remoteOverlay"
-        android:layout_width="match_parent"
+        android:id="@+id/remotePanelWrapper"
+        android:layout_width="290dp"
         android:layout_height="wrap_content"
-        android:layout_gravity="bottom|center_horizontal"
-        android:clipChildren="false"
-        android:clipToPadding="false"
-        android:gravity="center_horizontal"
+        android:layout_gravity="bottom|right"
+        android:layout_marginBottom="18dp"
+        android:background="@drawable/bg_remote_panel"
+        android:elevation="14dp"
         android:orientation="vertical"
-        android:paddingHorizontal="16dp"
-        android:paddingBottom="22dp">
+        android:paddingTop="12dp"
+        android:paddingBottom="10dp"
+        android:visibility="gone">
 
-        <!-- Expanded Controls Panel + Downward Notch -->
-        <LinearLayout
-            android:id="@+id/remotePanelWrapper"
+        <androidx.viewpager2.widget.ViewPager2
+            android:id="@+id/remoteViewPager"
             android:layout_width="match_parent"
+            android:layout_height="224dp"
+            android:focusable="true"
+            android:focusableInTouchMode="false"
+            android:layoutDirection="ltr" />
+
+        <!-- Subtle 2-Page Indicator Dots -->
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginBottom="4dp"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:visibility="gone">
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="4dp"
+            android:layoutDirection="ltr"
+            android:orientation="horizontal">
 
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:background="@drawable/bg_remote_panel"
-                android:elevation="14dp"
-                android:orientation="vertical"
-                android:paddingTop="14dp"
-                android:paddingBottom="10dp">
+            <View
+                android:id="@+id/dotPage1"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_ir_dot" />
 
-                <androidx.viewpager2.widget.ViewPager2
-                    android:id="@+id/remoteViewPager"
-                    android:layout_width="match_parent"
-                    android:layout_height="228dp"
-                    android:layoutDirection="ltr"
-                    android:focusable="true"
-                    android:focusableInTouchMode="false" />
-
-                <!-- Subtle 2-Page Indicator Dots -->
-                <LinearLayout
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_gravity="center_horizontal"
-                    android:layout_marginTop="4dp"
-                    android:layoutDirection="ltr"
-                    android:orientation="horizontal">
-
-                    <View
-                        android:id="@+id/dotPage1"
-                        android:layout_width="7dp"
-                        android:layout_height="7dp"
-                        android:layout_marginEnd="6dp"
-                        android:background="@drawable/bg_ir_dot" />
-
-                    <View
-                        android:id="@+id/dotPage2"
-                        android:layout_width="7dp"
-                        android:layout_height="7dp"
-                        android:alpha="0.35"
-                        android:background="@drawable/bg_ir_dot" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- Notch triangle pointing down -->
-            <ImageView
-                android:layout_width="28dp"
-                android:layout_height="14dp"
-                android:layout_marginTop="-1dp"
-                android:contentDescription="@null"
-                android:src="@drawable/ic_panel_notch" />
-        </LinearLayout>
-
-        <!-- Dark Floating Navigation Bar (Always Visible) -->
-        <LinearLayout
-            android:id="@+id/remoteBottomBar"
-            android:layout_width="match_parent"
-            android:layout_height="62dp"
-            android:background="@drawable/bg_remote_bar"
-            android:elevation="14dp"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="20dp">
-
-            <!-- Dots Menu Toggle -->
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-
-                <ImageButton
-                    android:id="@+id/btnRemoteMenu"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_remote_key"
-                    android:contentDescription="منوی ریموت"
-                    android:padding="10dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_ellipsis"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:foreground="@drawable/fg_tv_focus" />
-            </FrameLayout>
-
-            <!-- Volume Down -->
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-
-                <ImageButton
-                    android:id="@+id/btnRemoteVolDown"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center"
-                    android:alpha="0.88"
-                    android:background="@drawable/bg_remote_key"
-                    android:contentDescription="کاهش صدا"
-                    android:padding="11dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_volume_low"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:foreground="@drawable/fg_tv_focus" />
-            </FrameLayout>
-
-            <!-- Volume Up -->
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-
-                <ImageButton
-                    android:id="@+id/btnRemoteVolUp"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_remote_key"
-                    android:contentDescription="افزایش صدا"
-                    android:padding="11dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_volume_high"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:foreground="@drawable/fg_tv_focus" />
-            </FrameLayout>
-
-            <!-- Power + Tiny IR LED Indicator -->
-            <FrameLayout
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_weight="1">
-
-                <ImageButton
-                    android:id="@+id/btnRemotePower"
-                    android:layout_width="48dp"
-                    android:layout_height="48dp"
-                    android:layout_gravity="center"
-                    android:background="@drawable/bg_remote_key"
-                    android:contentDescription="پاور"
-                    android:padding="11dp"
-                    android:scaleType="fitCenter"
-                    android:src="@drawable/ic_power"
-                    android:focusable="true"
-                    android:focusableInTouchMode="true"
-                    android:foreground="@drawable/fg_tv_focus" />
-
-                <View
-                    android:id="@+id/irLedDot"
-                    android:layout_width="7dp"
-                    android:layout_height="7dp"
-                    android:layout_gravity="top|end"
-                    android:layout_marginTop="8dp"
-                    android:layout_marginEnd="6dp"
-                    android:alpha="0"
-                    android:background="@drawable/bg_ir_dot" />
-            </FrameLayout>
+            <View
+                android:id="@+id/dotPage2"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:alpha="0.35"
+                android:background="@drawable/bg_ir_dot" />
         </LinearLayout>
     </LinearLayout>
+
+    <!-- Vertical Draggable Corner Remote Bar (Pushable left <-> right) -->
+    <ir.smartremote.app.CornerDraggableBar
+        android:id="@+id/remoteBottomBar"
+        android:layout_width="56dp"
+        android:layout_height="wrap_content"
+        android:layout_gravity="bottom|right"
+        android:layout_marginLeft="12dp"
+        android:layout_marginRight="12dp"
+        android:layout_marginBottom="18dp"
+        android:background="@drawable/bg_remote_bar"
+        android:elevation="14dp"
+        android:gravity="center_horizontal"
+        android:orientation="vertical"
+        android:paddingHorizontal="4dp"
+        android:paddingTop="8dp"
+        android:paddingBottom="10dp">
+
+        <!-- Subtle Drag Handle Pill -->
+        <View
+            android:layout_width="22dp"
+            android:layout_height="3dp"
+            android:layout_marginBottom="6dp"
+            android:background="@drawable/bg_drag_handle" />
+
+        <!-- Power + Tiny IR LED Indicator -->
+        <FrameLayout
+            android:layout_width="48dp"
+            android:layout_height="46dp">
+
+            <ImageButton
+                android:id="@+id/btnRemotePower"
+                android:layout_width="46dp"
+                android:layout_height="46dp"
+                android:layout_gravity="center"
+                android:background="@drawable/bg_remote_key"
+                android:contentDescription="پاور"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:padding="11dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_power" />
+
+            <View
+                android:id="@+id/irLedDot"
+                android:layout_width="7dp"
+                android:layout_height="7dp"
+                android:layout_gravity="top|end"
+                android:layout_marginTop="6dp"
+                android:layout_marginEnd="6dp"
+                android:alpha="0"
+                android:background="@drawable/bg_ir_dot" />
+        </FrameLayout>
+
+        <!-- Volume Up -->
+        <ImageButton
+            android:id="@+id/btnRemoteVolUp"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_remote_key"
+            android:contentDescription="افزایش صدا"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:padding="11dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_volume_high" />
+
+        <!-- Volume Down -->
+        <ImageButton
+            android:id="@+id/btnRemoteVolDown"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="2dp"
+            android:alpha="0.88"
+            android:background="@drawable/bg_remote_key"
+            android:contentDescription="کاهش صدا"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:padding="11dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_volume_low" />
+
+        <!-- Dots Menu Toggle -->
+        <ImageButton
+            android:id="@+id/btnRemoteMenu"
+            android:layout_width="46dp"
+            android:layout_height="46dp"
+            android:layout_marginTop="2dp"
+            android:background="@drawable/bg_remote_key"
+            android:contentDescription="منوی ریموت"
+            android:focusable="true"
+            android:focusableInTouchMode="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:padding="10dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_ellipsis" />
+    </ir.smartremote.app.CornerDraggableBar>
 
     <!-- Fullscreen Video Container -->
     <FrameLayout

@@ -19,11 +19,11 @@
             android:id="@+id/dialArea"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:foreground="?attr/selectableItemBackground"
-            android:orientation="vertical"
+            android:background="@drawable/fg_tv_focus"
             android:focusable="true"
             android:focusableInTouchMode="true"
-            android:background="@drawable/fg_tv_focus">
+            android:foreground="?attr/selectableItemBackground"
+            android:orientation="vertical">
 
             <!-- Image Area (16:9, height set in code from width) -->
             <FrameLayout
@@ -39,7 +39,7 @@
                     android:contentDescription="@null"
                     android:scaleType="centerCrop" />
 
-                <!-- Code Badge (top-right) -->
+                <!-- Code Badge (top-right in RTL) -->
                 <TextView
                     android:id="@+id/txtCodeBadge"
                     android:layout_width="wrap_content"
@@ -54,6 +54,18 @@
                     android:typeface="monospace"
                     android:visibility="gone" />
             </FrameLayout>
+
+            <!-- Current Program Progress Bar (under thumbnail when channel has EPG) -->
+            <ProgressBar
+                android:id="@+id/progressCurrentProgram"
+                style="?android:attr/progressBarStyleHorizontal"
+                android:layout_width="match_parent"
+                android:layout_height="3.5dp"
+                android:layoutDirection="ltr"
+                android:max="1000"
+                android:progress="0"
+                android:progressDrawable="@drawable/bg_epg_progress"
+                android:visibility="gone" />
 
             <!-- Channel Info -->
             <LinearLayout
@@ -72,10 +84,12 @@
                     android:orientation="horizontal">
 
                     <ImageView
-                        android:layout_width="13dp"
-                        android:layout_height="13dp"
-                        android:layout_marginEnd="5dp"
+                        android:id="@+id/imgChannelLogo"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:layout_marginEnd="6dp"
                         android:contentDescription="@null"
+                        android:scaleType="fitCenter"
                         android:src="@drawable/ic_satellite" />
 
                     <TextView
@@ -100,6 +114,18 @@
                     android:textColor="@color/text_dark"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/txtNextProgram"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:ellipsize="end"
+                    android:gravity="start"
+                    android:maxLines="1"
+                    android:textColor="#4B5563"
+                    android:textSize="11sp"
+                    android:visibility="gone" />
             </LinearLayout>
 
             <View
@@ -108,7 +134,7 @@
                 android:background="@color/card_divider" />
         </LinearLayout>
 
-        <!-- Action Buttons: Telewebion (#e3000f) + Sepehr (#00b0f0) -->
+        <!-- Action Buttons: Telewebion (#e3000f) + Sepehr (#00b0f0) + Schedule -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="34dp"
@@ -120,11 +146,11 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:background="@drawable/bg_btn_telewebion"
-                android:gravity="center"
-                android:orientation="horizontal"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
-                android:foreground="@drawable/fg_tv_focus">
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center"
+                android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -147,11 +173,11 @@
                 android:layout_height="match_parent"
                 android:layout_weight="1"
                 android:background="@drawable/bg_btn_sepehr"
-                android:gravity="center"
-                android:orientation="horizontal"
                 android:focusable="true"
                 android:focusableInTouchMode="true"
-                android:foreground="@drawable/fg_tv_focus">
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center"
+                android:orientation="horizontal">
 
                 <TextView
                     android:layout_width="wrap_content"
@@ -167,6 +193,19 @@
                     android:contentDescription="@null"
                     android:src="@drawable/ic_play" />
             </LinearLayout>
+
+            <ImageButton
+                android:id="@+id/btnChannelEpg"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:background="@drawable/bg_btn_epg"
+                android:contentDescription="جدول پخش"
+                android:focusable="true"
+                android:focusableInTouchMode="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_schedule" />
         </LinearLayout>
     </LinearLayout>
 </androidx.cardview.widget.CardView>
