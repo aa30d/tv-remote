@@ -23,6 +23,7 @@ public class ChannelItem {
     public String nextProgram;      // Displayed next program title/time (if EPG loaded)
     public int programProgress = -1; // 0..1000 when driven by EPG, -1 otherwise
     public boolean hasValidEpg = false;
+    public boolean isJustStarted = false; // Red circle for 1 min when program >= minDuration starts
     public String code;             // User-editable IR channel code
     public String iconUrl;
     public String previewUrl;

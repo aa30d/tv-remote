@@ -170,6 +170,7 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
 
     private void bindEpgSection(ChannelVH holder, ChannelItem ch) {
         holder.txtProgram.setText(ch.program);
+        holder.dotJustStarted.setVisibility(ch.hasValidEpg && ch.isJustStarted ? View.VISIBLE : View.GONE);
 
         if (ch.hasValidEpg && ch.programProgress >= 0) {
             holder.progressCurrentProgram.setVisibility(View.VISIBLE);
@@ -194,6 +195,7 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
         final ImageView imgLogo;
         final TextView txtCodeBadge;
         final TextView txtName;
+        final View dotJustStarted;
         final TextView txtProgram;
         final TextView txtNextProgram;
         final View btnTelewebion;
@@ -209,6 +211,7 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
             imgLogo = v.findViewById(R.id.imgChannelLogo);
             txtCodeBadge = v.findViewById(R.id.txtCodeBadge);
             txtName = v.findViewById(R.id.txtChannelName);
+            dotJustStarted = v.findViewById(R.id.dotJustStarted);
             txtProgram = v.findViewById(R.id.txtProgramTitle);
             txtNextProgram = v.findViewById(R.id.txtNextProgram);
             btnTelewebion = v.findViewById(R.id.btnPlayTelewebion);

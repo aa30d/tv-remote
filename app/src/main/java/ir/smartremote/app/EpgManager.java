@@ -168,21 +168,29 @@ public class EpgManager {
                         ? (res.next.getStartTimeFormatted() + " • " + res.next.title)
                         : null;
                 int newProgress = res.current != null ? res.progressPermille : -1;
+                long elapsed = res.current != null ? (now - res.current.startMs) : -1L;
+                boolean newJustStarted = res.currentMatchesMinDuration
+                        && res.current != null
+                        && elapsed >= 0L
+                        && elapsed < 60_000L;
 
                 if (!ch.hasValidEpg
+                        || ch.isJustStarted != newJustStarted
                         || !equalsNullable(ch.program, newProgram)
                         || !equalsNullable(ch.nextProgram, newNext)
                         || ch.programProgress != newProgress) {
                     ch.hasValidEpg = true;
+                    ch.isJustStarted = newJustStarted;
                     ch.program = newProgram;
                     ch.nextProgram = newNext;
                     ch.programProgress = newProgress;
                     changed = true;
                 }
             } else {
-                if (ch.hasValidEpg || ch.nextProgram != null || ch.programProgress != -1
+                if (ch.hasValidEpg || ch.isJustStarted || ch.nextProgram != null || ch.programProgress != -1
                         || !equalsNullable(ch.program, ch.apiProgram)) {
                     ch.hasValidEpg = false;
+                    ch.isJustStarted = false;
                     ch.program = ch.apiProgram;
                     ch.nextProgram = null;
                     ch.programProgress = -1;
@@ -222,7 +230,7 @@ public class EpgManager {
                                                     boolean forceRefresh, boolean allowFallback) throws Exception {
         if (channel == null) return null;
 
-        if (!forceRefresh && hasMatchingValidSchedule(channel.uid, preferredSource)) {
+        if (!forceRefresh && hasValidSchedule(channel.uid)) {
             return getValidSchedule(channel.uid);
         }
 
@@ -299,11 +307,11 @@ public class EpgManager {
             return;
         }
 
-        // If every channel already has a valid schedule for today matching preferredSource, force re-fetch so action is meaningful.
+        // If every channel already has a valid schedule for today, force re-fetch so action is meaningful.
         boolean allCached = true;
         if (!forceRefresh) {
             for (ChannelItem ch : channels) {
-                if (!hasMatchingValidSchedule(ch.uid, preferredSource)) {
+                if (!hasValidSchedule(ch.uid)) {
                     allCached = false;
                     break;
                 }

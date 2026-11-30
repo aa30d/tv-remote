@@ -1,8 +1,10 @@
 package ir.smartremote.app;
 
+import android.content.Context;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.ImageView;
 import android.widget.ProgressBar;
 import android.widget.TextView;
 
@@ -16,16 +18,30 @@ import java.util.Set;
 
 public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.RowVH> {
 
+    public interface NotifyListener {
+        void onToggleNotify(EpgProgram program, int position);
+    }
+
     private final List<EpgProgram> items = new ArrayList<>();
     private final Set<Integer> expandedPositions = new HashSet<>();
     private final boolean tvFocusEnabled;
+    private final NotifyListener notifyListener;
+    private String channelUid = "";
+    private int minDurationMinutes = 0;
     private int activeIndex = -1;
 
-    public EpgProgramAdapter(boolean tvFocusEnabled) {
+    public EpgProgramAdapter(boolean tvFocusEnabled, NotifyListener notifyListener) {
         this.tvFocusEnabled = tvFocusEnabled;
+        this.notifyListener = notifyListener;
     }
 
-    public int setPrograms(List<EpgProgram> list, long nowMs) {
+    public void setMinDurationMinutes(int minDurationMinutes) {
+        this.minDurationMinutes = minDurationMinutes;
+    }
+
+    public int setPrograms(String channelUid, List<EpgProgram> list, long nowMs, int minDurationMinutes) {
+        this.channelUid = channelUid != null ? channelUid : "";
+        this.minDurationMinutes = minDurationMinutes;
         items.clear();
         expandedPositions.clear();
         if (list != null) items.addAll(list);
@@ -46,6 +62,18 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         return 0;
     }
 
+    public void refreshLiveState() {
+        long nowMs = System.currentTimeMillis();
+        activeIndex = -1;
+        for (int i = items.size() - 1; i >= 0; i--) {
+            if (items.get(i).isActiveAt(nowMs)) {
+                activeIndex = i;
+                break;
+            }
+        }
+        notifyDataSetChanged();
+    }
+
     @Override
     public int getItemCount() {
         return items.size();
@@ -62,14 +90,24 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
 
     @Override
     public void onBindViewHolder(@NonNull RowVH h, int pos) {
-        EpgProgram p = items.get(pos);
+        final EpgProgram p = items.get(pos);
+        final Context ctx = h.itemView.getContext();
         long now = System.currentTimeMillis();
         boolean isActive = (pos == activeIndex && p.isActiveAt(now));
         boolean isPast = p.endMs <= now;
+        boolean isUpcoming = p.startMs > now;
+
+        int minSec = minDurationMinutes > 0 ? minDurationMinutes * 60 : 0;
+        long elapsed = now - p.startMs;
+        boolean showJustStartedDot = isActive
+                && p.durationSeconds >= minSec
+                && elapsed >= 0L
+                && elapsed < 60_000L;
 
         h.txtTimeRange.setText(p.getStartTimeFormatted() + " - " + p.getEndTimeFormatted());
         h.txtDuration.setText(p.getDurationLabel());
         h.txtTitle.setText(p.title);
+        h.dotJustStarted.setVisibility(showJustStartedDot ? View.VISIBLE : View.GONE);
 
         if (p.description != null && !p.description.isEmpty()) {
             h.txtDesc.setText(p.description);
@@ -86,11 +124,39 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
             h.txtLiveBadge.setVisibility(View.VISIBLE);
             h.progressRow.setVisibility(View.VISIBLE);
             h.progressRow.setProgress(p.getProgressPermille(now));
+            h.btnNotify.setVisibility(View.GONE);
         } else {
             h.root.setBackgroundResource(R.drawable.bg_model_default);
             h.root.setAlpha(isPast ? 0.58f : 1f);
             h.txtLiveBadge.setVisibility(View.GONE);
             h.progressRow.setVisibility(View.GONE);
+
+            if (isUpcoming && notifyListener != null) {
+                boolean scheduled = EpgReminderManager.isScheduled(ctx, channelUid, p.startMs);
+                h.btnNotify.setVisibility(View.VISIBLE);
+                if (scheduled) {
+                    h.btnNotify.setBackgroundResource(R.drawable.bg_btn_notify_active);
+                    h.imgNotifyIcon.setImageResource(R.drawable.ic_bell_active);
+                    h.imgNotifyIcon.clearColorFilter();
+                    h.txtNotifyLabel.setText("یادآور فعال");
+                    h.txtNotifyLabel.setTextColor(0xFFFFFFFF);
+                } else {
+                    h.btnNotify.setBackgroundResource(R.drawable.bg_chip_default);
+                    h.imgNotifyIcon.setImageResource(R.drawable.ic_bell);
+                    h.imgNotifyIcon.setColorFilter(0xFF374151);
+                    h.txtNotifyLabel.setText("خبرم کن");
+                    h.txtNotifyLabel.setTextColor(0xFF1F2937);
+                }
+                h.btnNotify.setOnClickListener(v -> {
+                    int adapterPos = h.getBindingAdapterPosition();
+                    if (adapterPos != RecyclerView.NO_POSITION) {
+                        notifyListener.onToggleNotify(p, adapterPos);
+                    }
+                });
+            } else {
+                h.btnNotify.setVisibility(View.GONE);
+                h.btnNotify.setOnClickListener(null);
+            }
         }
 
         h.root.setOnClickListener(v -> {
@@ -111,6 +177,10 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         final TextView txtTimeRange;
         final TextView txtDuration;
         final TextView txtLiveBadge;
+        final View btnNotify;
+        final ImageView imgNotifyIcon;
+        final TextView txtNotifyLabel;
+        final View dotJustStarted;
         final TextView txtTitle;
         final TextView txtDesc;
         final ProgressBar progressRow;
@@ -121,6 +191,10 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
             txtTimeRange = v.findViewById(R.id.txtEpgTimeRange);
             txtDuration = v.findViewById(R.id.txtEpgDuration);
             txtLiveBadge = v.findViewById(R.id.txtEpgLiveBadge);
+            btnNotify = v.findViewById(R.id.btnEpgNotify);
+            imgNotifyIcon = v.findViewById(R.id.imgEpgNotifyIcon);
+            txtNotifyLabel = v.findViewById(R.id.txtEpgNotifyLabel);
+            dotJustStarted = v.findViewById(R.id.dotEpgJustStarted);
             txtTitle = v.findViewById(R.id.txtEpgTitle);
             txtDesc = v.findViewById(R.id.txtEpgDesc);
             progressRow = v.findViewById(R.id.progressEpgRow);

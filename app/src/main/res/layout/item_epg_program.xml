@@ -6,13 +6,12 @@
     android:layout_marginBottom="8dp"
     android:background="@drawable/bg_model_default"
     android:focusable="true"
-    android:focusableInTouchMode="true"
     android:foreground="@drawable/fg_tv_focus"
     android:orientation="vertical"
     android:paddingHorizontal="12dp"
     android:paddingVertical="10dp">
 
-    <!-- Top row: Time range + duration + live badge -->
+    <!-- Top row: Time range + duration + live badge OR "خبرم کن" notify button -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
@@ -45,6 +44,7 @@
             android:layout_height="1dp"
             android:layout_weight="1" />
 
+        <!-- Live badge for currently airing item -->
         <TextView
             android:id="@+id/txtEpgLiveBadge"
             android:layout_width="wrap_content"
@@ -57,18 +57,65 @@
             android:textSize="10.5sp"
             android:textStyle="bold"
             android:visibility="gone" />
+
+        <!-- "خبرم کن" reminder button for upcoming programs -->
+        <LinearLayout
+            android:id="@+id/btnEpgNotify"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:background="@drawable/bg_chip_default"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="9dp"
+            android:visibility="gone">
+
+            <ImageView
+                android:id="@+id/imgEpgNotifyIcon"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:layout_marginEnd="4dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_bell" />
+
+            <TextView
+                android:id="@+id/txtEpgNotifyLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="خبرم کن"
+                android:textColor="@color/text_dark"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
 
-    <!-- Title -->
-    <TextView
-        android:id="@+id/txtEpgTitle"
+    <!-- Title + optional 1-min red circle if just started -->
+    <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_marginTop="5dp"
-        android:gravity="start"
-        android:textColor="@color/text_dark"
-        android:textSize="13.5sp"
-        android:textStyle="bold" />
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <View
+            android:id="@+id/dotEpgJustStarted"
+            android:layout_width="8dp"
+            android:layout_height="8dp"
+            android:layout_marginEnd="6dp"
+            android:background="@drawable/bg_red_dot"
+            android:visibility="gone" />
+
+        <TextView
+            android:id="@+id/txtEpgTitle"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:gravity="start"
+            android:textColor="@color/text_dark"
+            android:textSize="13.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
 
     <!-- Optional Description -->
     <TextView

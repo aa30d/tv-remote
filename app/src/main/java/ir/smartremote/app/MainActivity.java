@@ -1,5 +1,8 @@
 package ir.smartremote.app;
 
+import android.Manifest;
+import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.content.Intent;
 import android.content.SharedPreferences;
@@ -7,6 +10,7 @@ import android.content.pm.ActivityInfo;
 import android.content.pm.PackageManager;
 import android.content.res.Configuration;
 import android.net.Uri;
+import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -19,6 +23,7 @@ import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
 import android.view.WindowManager;
+import android.view.animation.LinearInterpolator;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -32,6 +37,8 @@ import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
 import androidx.annotation.OptIn;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.appcompat.widget.TooltipCompat;
+import androidx.core.content.ContextCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -94,7 +101,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     public static final String QUALITY_LOWEST = "lowest";
 
     private static final String STREAM_UA = "Mozilla/5.0 (Android 12; Mobile; rv:161.0) Gecko/161.0 Firefox/161.0";
-    private static final long EPG_TICK_INTERVAL_MS = 15_000L;
+    private static final long EPG_TICK_INTERVAL_MS = 5_000L;
 
     private SharedPreferences prefs;
     private IrManager irManager;
@@ -121,23 +128,13 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private boolean remoteDockedRight = true;
 
     // Header UI
-    private TextView btnRefresh;
-    private TextView btnCaptureFrames;
+    private ImageButton btnRefresh;
+    private ImageButton btnCaptureFrames;
+    private View btnHeaderSettings;
     private TextView btnFetchAllEpg;
     private TextView btnViewEpg;
-    private TextView btnEditCodes;
-    private TextView btnSelectTvModel;
-    private TextView btnDefaultQuality;
-    private TextView btnEpgMinDuration;
-    private View btnHeaderSettings;
-    private View headerOptionsContainer;
-    private CheckBox chkShowNextProgram;
-    private CheckBox chkTvFocus;
-    private TextView btnFrameSourceTelewebion;
-    private TextView btnFrameSourceSepehr;
-    private TextView btnFrameSourceSepehrPreview;
-    private TextView btnEpgSourceIrib;
-    private TextView btnEpgSourceSepehr;
+    private TextView txtHeaderProgress;
+    private ObjectAnimator refreshSpinAnimator;
 
     // Player UI & ExoPlayer state
     private FrameLayout stickyPlayerSlot;
@@ -193,9 +190,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
     };
 
-    // File import/export launchers (SAF)
+    // File import/export launchers (SAF) & notification permission launcher
     private String pendingExportJson = null;
     private EditCodesCallback activeEditCodesCallback = null;
+    private Runnable pendingReminderAction = null;
 
     private interface EditCodesCallback {
         void onCodesImported(Map<String, String> imported);
@@ -204,6 +202,16 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private interface EpgDisplayCallback {
         void show(ChannelSchedule schedule);
     }
+
+    private final ActivityResultLauncher<String> notificationPermissionLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestPermission(), granted -> {
+                if (granted && pendingReminderAction != null) {
+                    pendingReminderAction.run();
+                } else if (!granted) {
+                    showToast("برای یادآوری پخش، مجوز نمایش اعلان لازم است", false);
+                }
+                pendingReminderAction = null;
+            });
 
     private final ActivityResultLauncher<Intent> exportLauncher =
             registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
@@ -267,6 +275,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         remoteDockedRight = !"left".equals(prefs.getString(KEY_REMOTE_SIDE, "right"));
         loadSavedCodes();
 
+        EpgReminderReceiver.ensureNotificationChannel(this);
+        EpgReminderManager.rescheduleAllPending(this);
+
         irManager = new IrManager(this);
         sepehrApi = new SepehrApiClient(this);
         imageCache = new ImageCacheManager(this);
@@ -321,21 +332,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private void bindViews() {
         btnRefresh = findViewById(R.id.btnRefresh);
         btnCaptureFrames = findViewById(R.id.btnCaptureFrames);
+        btnHeaderSettings = findViewById(R.id.btnHeaderSettings);
         btnFetchAllEpg = findViewById(R.id.btnFetchAllEpg);
         btnViewEpg = findViewById(R.id.btnViewEpg);
-        btnEditCodes = findViewById(R.id.btnEditCodes);
-        btnSelectTvModel = findViewById(R.id.btnSelectTvModel);
-        btnDefaultQuality = findViewById(R.id.btnDefaultQuality);
-        btnEpgMinDuration = findViewById(R.id.btnEpgMinDuration);
-        btnHeaderSettings = findViewById(R.id.btnHeaderSettings);
-        headerOptionsContainer = findViewById(R.id.headerOptionsContainer);
-        chkShowNextProgram = findViewById(R.id.chkShowNextProgram);
-        chkTvFocus = findViewById(R.id.chkTvFocus);
-        btnFrameSourceTelewebion = findViewById(R.id.btnFrameSourceTelewebion);
-        btnFrameSourceSepehr = findViewById(R.id.btnFrameSourceSepehr);
-        btnFrameSourceSepehrPreview = findViewById(R.id.btnFrameSourceSepehrPreview);
-        btnEpgSourceIrib = findViewById(R.id.btnEpgSourceIrib);
-        btnEpgSourceSepehr = findViewById(R.id.btnEpgSourceSepehr);
+        txtHeaderProgress = findViewById(R.id.txtHeaderProgress);
 
         stickyPlayerSlot = findViewById(R.id.stickyPlayerSlot);
         playerAspectBox = findViewById(R.id.playerAspectBox);
@@ -380,43 +380,37 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private void setupHeaderButtons() {
         btnRefresh.setOnClickListener(v -> onRefreshClicked());
         btnCaptureFrames.setOnClickListener(v -> onCaptureFramesClicked());
+        btnHeaderSettings.setOnClickListener(v -> openSettingsSheet());
         btnFetchAllEpg.setOnClickListener(v -> onFetchAllEpgClicked());
         btnViewEpg.setOnClickListener(v -> onViewEpgClicked());
-        btnEditCodes.setOnClickListener(v -> onEditCodesClicked());
-        btnSelectTvModel.setOnClickListener(v -> onSelectTvModelClicked());
-        btnDefaultQuality.setOnClickListener(v -> onDefaultQualityClicked());
-        btnEpgMinDuration.setOnClickListener(v -> openEpgMinDurationSheet(null));
-        btnHeaderSettings.setOnClickListener(v -> toggleHeaderOptions());
 
-        chkShowNextProgram.setChecked(showNextProgram);
-        chkShowNextProgram.setOnCheckedChangeListener((buttonView, isChecked) -> setShowNextProgram(isChecked));
-
-        chkTvFocus.setOnCheckedChangeListener((buttonView, isChecked) ->
-                setTvFocusMode(isChecked ? "on" : "off"));
-
-        btnFrameSourceTelewebion.setOnClickListener(v -> setFrameSource(ImageCacheManager.MODE_TELEWEBION));
-        btnFrameSourceSepehr.setOnClickListener(v -> setFrameSource(ImageCacheManager.MODE_SEPEHR));
-        btnFrameSourceSepehrPreview.setOnClickListener(v -> setFrameSource(ImageCacheManager.MODE_SEPEHR_PREVIEW));
-
-        btnEpgSourceIrib.setOnClickListener(v -> setEpgSource(EpgManager.SOURCE_IRIB));
-        btnEpgSourceSepehr.setOnClickListener(v -> setEpgSource(EpgManager.SOURCE_SEPEHR));
-    }
-
-    private void toggleHeaderOptions() {
-        boolean show = headerOptionsContainer.getVisibility() != View.VISIBLE;
-        headerOptionsContainer.setVisibility(show ? View.VISIBLE : View.GONE);
-        if (show && resolveTvFocusEnabled()) {
-            btnEditCodes.requestFocus();
-        }
+        TooltipCompat.setTooltipText(btnRefresh, "به روز رسانی");
+        TooltipCompat.setTooltipText(btnHeaderSettings, "تنظیمات");
     }
 
     private void configureDialogFocus(View view) {
+        stripTouchFocusMode(view);
         if (!resolveTvFocusEnabled()) clearFocusRings(view);
+    }
+
+    /**
+     * Ensures buttons/chips inside dialogs never steal the first touch as focus acquisition
+     * (fixing two-tap bugs) while leaving EditText touch-focus intact.
+     */
+    static void stripTouchFocusMode(View view) {
+        if (!(view instanceof EditText) && view.isFocusableInTouchMode()) {
+            view.setFocusableInTouchMode(false);
+        }
+        if (view instanceof ViewGroup) {
+            ViewGroup group = (ViewGroup) view;
+            for (int i = 0; i < group.getChildCount(); i++) {
+                stripTouchFocusMode(group.getChildAt(i));
+            }
+        }
     }
 
     static void clearFocusRings(View view) {
         if (view.getId() == R.id.dialArea) {
-            // Keep its selectable foreground ripple; only remove the TV ring background.
             view.setBackgroundResource(android.R.color.transparent);
         } else if (view.isFocusable()) {
             view.setForeground(null);
@@ -459,26 +453,17 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             ((ViewGroup) root).setDescendantFocusability(enabled
                     ? ViewGroup.FOCUS_AFTER_DESCENDANTS
                     : ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            stripTouchFocusMode(root);
             if (!isTvDevice()) clearFocusRings(root);
         }
         if (!enabled && getCurrentFocus() != null) {
             getCurrentFocus().clearFocus();
         }
-        syncTvFocusToggle();
     }
 
     private void setTvFocusMode(String mode) {
         prefs.edit().putString(KEY_TV_FOCUS_MODE, mode).apply();
         applyTvFocusMode();
-    }
-
-    private void syncTvFocusToggle() {
-        if (chkTvFocus == null) return;
-        chkTvFocus.setVisibility(isTvDevice() ? View.VISIBLE : View.GONE);
-        boolean enabled = resolveTvFocusEnabled();
-        if (chkTvFocus.isChecked() != enabled) {
-            chkTvFocus.setChecked(enabled);
-        }
     }
 
     // ==================== IMAGE SOURCE & EPG SETTINGS ====================
@@ -503,29 +488,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         showToast("منبع تصویر شبکه‌ها: " + label, true);
     }
 
-    private void syncFrameSourceButtons() {
-        if (btnFrameSourceTelewebion == null || btnFrameSourceSepehr == null || btnFrameSourceSepehrPreview == null) return;
-        boolean tele = ImageCacheManager.MODE_TELEWEBION.equals(frameSource);
-        boolean sepehrFrame = ImageCacheManager.MODE_SEPEHR.equals(frameSource);
-        boolean sepehrPrev = ImageCacheManager.MODE_SEPEHR_PREVIEW.equals(frameSource);
-
-        applyOptionButtonStyle(btnFrameSourceTelewebion, tele);
-        applyOptionButtonStyle(btnFrameSourceSepehr, sepehrFrame);
-        applyOptionButtonStyle(btnFrameSourceSepehrPreview, sepehrPrev);
-    }
-
     private void setEpgSource(String source) {
         epgSource = EpgManager.SOURCE_SEPEHR.equals(source) ? EpgManager.SOURCE_SEPEHR : EpgManager.SOURCE_IRIB;
         prefs.edit().putString(KEY_EPG_SOURCE, epgSource).apply();
-        syncEpgSourceButtons();
         showToast("منبع جدول پخش: " + (EpgManager.SOURCE_SEPEHR.equals(epgSource) ? "سپهر" : "پایگاه صداوسیما"), true);
-    }
-
-    private void syncEpgSourceButtons() {
-        if (btnEpgSourceIrib == null || btnEpgSourceSepehr == null) return;
-        boolean irib = EpgManager.SOURCE_IRIB.equals(epgSource);
-        applyOptionButtonStyle(btnEpgSourceIrib, irib);
-        applyOptionButtonStyle(btnEpgSourceSepehr, !irib);
     }
 
     private void applyOptionButtonStyle(TextView btn, boolean selected) {
@@ -562,6 +528,147 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
     }
 
+    // ==================== DEDICATED SETTINGS BOTTOM SHEET ====================
+
+    private void openSettingsSheet() {
+        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        View view = LayoutInflater.from(this).inflate(R.layout.sheet_settings, null);
+        configureDialogFocus(view);
+        dialog.setContentView(view);
+
+        dialog.setOnShowListener(d -> {
+            FrameLayout bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+                behavior.setDraggable(false);
+            }
+        });
+
+        // Cap scroll height neatly on shorter screens
+        View scrollView = view.findViewById(R.id.settingsScrollView);
+        int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.72f);
+        scrollView.post(() -> {
+            if (scrollView.getHeight() > maxH) {
+                ViewGroup.LayoutParams lp = scrollView.getLayoutParams();
+                lp.height = maxH;
+                scrollView.setLayoutParams(lp);
+            }
+        });
+
+        view.findViewById(R.id.btnCloseSettingsSheet).setOnClickListener(v -> dialog.dismiss());
+
+        TextView btnEditCodes = view.findViewById(R.id.btnSettingsEditCodes);
+        TextView btnTvModel = view.findViewById(R.id.btnSettingsTvModel);
+        TextView btnDefQuality = view.findViewById(R.id.btnSettingsDefaultQuality);
+
+        TextView btnFrameTw = view.findViewById(R.id.btnSettingsFrameTelewebion);
+        TextView btnFrameSp = view.findViewById(R.id.btnSettingsFrameSepehr);
+        TextView btnFrameSpPrev = view.findViewById(R.id.btnSettingsFrameSepehrPreview);
+
+        TextView btnEpgIrib = view.findViewById(R.id.btnSettingsEpgIrib);
+        TextView btnEpgSepehr = view.findViewById(R.id.btnSettingsEpgSepehr);
+
+        TextView chip0 = view.findViewById(R.id.chipSettingsDur0);
+        TextView chip5 = view.findViewById(R.id.chipSettingsDur5);
+        TextView chip10 = view.findViewById(R.id.chipSettingsDur10);
+        TextView chip15 = view.findViewById(R.id.chipSettingsDur15);
+        TextView chip30 = view.findViewById(R.id.chipSettingsDur30);
+        TextView chip60 = view.findViewById(R.id.chipSettingsDur60);
+
+        CheckBox chkNext = view.findViewById(R.id.chkSettingsShowNextProgram);
+        CheckBox chkTvFocus = view.findViewById(R.id.chkSettingsTvFocus);
+
+        final Runnable syncSheet = () -> {
+            btnTvModel.setText("مدل تلویزیون: " + irManager.getSelectedBrand());
+            btnDefQuality.setText("کیفیت پیش‌فرض پخش: " + getDefaultQualityDisplayName());
+
+            applyOptionButtonStyle(btnFrameTw, ImageCacheManager.MODE_TELEWEBION.equals(frameSource));
+            applyOptionButtonStyle(btnFrameSp, ImageCacheManager.MODE_SEPEHR.equals(frameSource));
+            applyOptionButtonStyle(btnFrameSpPrev, ImageCacheManager.MODE_SEPEHR_PREVIEW.equals(frameSource));
+
+            boolean irib = EpgManager.SOURCE_IRIB.equals(epgSource);
+            applyOptionButtonStyle(btnEpgIrib, irib);
+            applyOptionButtonStyle(btnEpgSepehr, !irib);
+
+            styleFilterChip(chip0, epgMinDurationMinutes == 0);
+            styleFilterChip(chip5, epgMinDurationMinutes == 5);
+            styleFilterChip(chip10, epgMinDurationMinutes == 10);
+            styleFilterChip(chip15, epgMinDurationMinutes == 15);
+            styleFilterChip(chip30, epgMinDurationMinutes == 30);
+            styleFilterChip(chip60, epgMinDurationMinutes == 60);
+
+            chkNext.setChecked(showNextProgram);
+            chkTvFocus.setVisibility(isTvDevice() ? View.VISIBLE : View.GONE);
+            chkTvFocus.setChecked(resolveTvFocusEnabled());
+        };
+
+        btnEditCodes.setOnClickListener(v -> {
+            dialog.dismiss();
+            openEditCodesSheet();
+        });
+        btnTvModel.setOnClickListener(v -> {
+            dialog.dismiss();
+            openTvModelSheet();
+        });
+        btnDefQuality.setOnClickListener(v -> {
+            dialog.dismiss();
+            openDefaultQualitySheet();
+        });
+
+        btnFrameTw.setOnClickListener(v -> {
+            setFrameSource(ImageCacheManager.MODE_TELEWEBION);
+            syncSheet.run();
+        });
+        btnFrameSp.setOnClickListener(v -> {
+            setFrameSource(ImageCacheManager.MODE_SEPEHR);
+            syncSheet.run();
+        });
+        btnFrameSpPrev.setOnClickListener(v -> {
+            setFrameSource(ImageCacheManager.MODE_SEPEHR_PREVIEW);
+            syncSheet.run();
+        });
+
+        btnEpgIrib.setOnClickListener(v -> {
+            setEpgSource(EpgManager.SOURCE_IRIB);
+            syncSheet.run();
+        });
+        btnEpgSepehr.setOnClickListener(v -> {
+            setEpgSource(EpgManager.SOURCE_SEPEHR);
+            syncSheet.run();
+        });
+
+        View.OnClickListener durClick = v -> {
+            int mins = 0;
+            int id = v.getId();
+            if (id == R.id.chipSettingsDur5) mins = 5;
+            else if (id == R.id.chipSettingsDur10) mins = 10;
+            else if (id == R.id.chipSettingsDur15) mins = 15;
+            else if (id == R.id.chipSettingsDur30) mins = 30;
+            else if (id == R.id.chipSettingsDur60) mins = 60;
+            setEpgMinDuration(mins);
+            syncSheet.run();
+            showToast("فیلتر جدول پخش: " + getEpgMinDurationLabel(), true);
+        };
+        chip0.setOnClickListener(durClick);
+        chip5.setOnClickListener(durClick);
+        chip10.setOnClickListener(durClick);
+        chip15.setOnClickListener(durClick);
+        chip30.setOnClickListener(durClick);
+        chip60.setOnClickListener(durClick);
+
+        chkNext.setOnCheckedChangeListener((buttonView, isChecked) -> setShowNextProgram(isChecked));
+        chkTvFocus.setOnCheckedChangeListener((buttonView, isChecked) ->
+                setTvFocusMode(isChecked ? "on" : "off"));
+
+        syncSheet.run();
+        dialog.show();
+        if (resolveTvFocusEnabled()) {
+            btnEditCodes.post(btnEditCodes::requestFocus);
+        }
+    }
+
     // ==================== IR & VERTICAL CORNER REMOTE BAR ====================
 
     private void setupIrCallbacks() {
@@ -594,7 +701,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnVolDown.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_DOWN, true));
         btnVolUp.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_UP, true));
         btnPower.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_POWER, false));
-        // TV (D-Pad): DPAD_CENTER/ENTER triggers performClick(), not touch.
         btnVolDown.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_VOL_DOWN));
         btnVolUp.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_VOL_UP));
         btnPower.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_POWER));
@@ -1123,9 +1229,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 });
 
         dialog.show();
-        view.post(() -> {
-            if (container.getChildCount() > 0) container.getChildAt(0).requestFocus();
-        });
+        if (resolveTvFocusEnabled()) {
+            view.post(() -> {
+                if (container.getChildCount() > 0) container.getChildAt(0).requestFocus();
+            });
+        }
     }
 
     private void openDefaultQualitySheet() {
@@ -1159,9 +1267,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 () -> setDefaultQualityMode(QUALITY_ADAPTIVE, dialog));
 
         dialog.show();
-        view.post(() -> {
-            if (container.getChildCount() > 0) container.getChildAt(0).requestFocus();
-        });
+        if (resolveTvFocusEnabled()) {
+            view.post(() -> {
+                if (container.getChildCount() > 0) container.getChildAt(0).requestFocus();
+            });
+        }
     }
 
     private void setDefaultQualityMode(String mode, BottomSheetDialog dialog) {
@@ -1175,40 +1285,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         syncHeaderState();
         showToast("کیفیت پیش‌فرض: " + getDefaultQualityDisplayName(), true);
         dialog.dismiss();
-    }
-
-    private void openEpgMinDurationSheet(final Runnable onChangedCallback) {
-        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
-        View view = LayoutInflater.from(this).inflate(R.layout.sheet_quality, null);
-        configureDialogFocus(view);
-        dialog.setContentView(view);
-
-        TextView title = view.findViewById(R.id.txtQualitySheetTitle);
-        title.setText("فیلتر حداقل مدت برنامه در جدول پخش");
-        view.findViewById(R.id.btnCloseQualitySheet).setOnClickListener(v -> dialog.dismiss());
-
-        LinearLayout container = view.findViewById(R.id.qualityOptionsContainer);
-
-        int[] durations = new int[]{0, 5, 10, 15, 30, 60};
-        for (final int min : durations) {
-            String label = min == 0
-                    ? "غیرفعال (نمایش همه برنامه‌ها)"
-                    : "عدم نمایش برنامه‌های کوتاه‌تر از " + min + " دقیقه";
-            String sub = min == 0
-                    ? "آگهی‌ها و میان‌برنامه‌های کوتاه هم نمایش داده می‌شوند"
-                    : "فقط برنامه‌های " + min + " دقیقه و بیشتر نمایش داده می‌شوند";
-            addQualityOptionRow(container, label, sub, epgMinDurationMinutes == min, () -> {
-                setEpgMinDuration(min);
-                showToast("فیلتر جدول پخش: " + getEpgMinDurationLabel(), true);
-                if (onChangedCallback != null) onChangedCallback.run();
-                dialog.dismiss();
-            });
-        }
-
-        dialog.show();
-        view.post(() -> {
-            if (container.getChildCount() > 0) container.getChildAt(0).requestFocus();
-        });
     }
 
     private void addQualityOptionRow(LinearLayout parent, String label, String sub, boolean selected, Runnable onClick) {
@@ -1292,7 +1368,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         if (!silent) {
             isCapturingFrames = true;
-            frameProgressText = "دریافت پیش‌نمایش (0/" + channels.size() + ")...";
+            frameProgressText = "در حال دریافت پیش‌نمایش سپهر (0/" + channels.size() + ")...";
             List<String> pending = new ArrayList<>();
             for (ChannelItem ch : channels) pending.add(ch.uid);
             channelAdapter.setPendingUids(pending);
@@ -1304,7 +1380,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             public void onProgress(String uid, int completed, int total, boolean success) {
                 mainHandler.post(() -> {
                     if (!silent) {
-                        frameProgressText = "دریافت پیش‌نمایش (" + completed + "/" + total + ")...";
+                        frameProgressText = "در حال دریافت پیش‌نمایش سپهر (" + completed + "/" + total + ")...";
                         syncHeaderState();
                         if (success) {
                             channelAdapter.markUpdated(uid);
@@ -1386,18 +1462,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         openEpgSheet(target);
     }
 
-    private void onEditCodesClicked() {
-        openEditCodesSheet();
-    }
-
-    private void onSelectTvModelClicked() {
-        openTvModelSheet();
-    }
-
-    private void onDefaultQualityClicked() {
-        openDefaultQualitySheet();
-    }
-
     @Override
     public void onDialChannel(ChannelItem channel) {
         if (channel.code == null || channel.code.trim().isEmpty()) {
@@ -1442,7 +1506,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                     persistSavedCodes();
                 }
 
-                // Channels that already have today's EPG continue self-updating from local EPG
                 epgManager.applySchedulesToChannels(updated, epgMinDurationMinutes);
 
                 mainHandler.post(() -> {
@@ -1473,7 +1536,38 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         });
     }
 
-    // ==================== BOTTOM SHEET: SCHEDULE VIEWER (EPG) ====================
+    // ==================== SCHEDULE VIEWER (EPG) & REMINDERS ====================
+
+    private void handleToggleProgramReminder(final ChannelItem channel, final EpgProgram program, final Runnable onUiUpdated) {
+        if (channel == null || program == null) return;
+        if (program.startMs <= System.currentTimeMillis()) {
+            showToast("این برنامه هم‌اکنون شروع شده یا به پایان رسیده است", false);
+            return;
+        }
+
+        if (EpgReminderManager.isScheduled(this, channel.uid, program.startMs)) {
+            EpgReminderManager.cancelReminder(this, channel.uid, program.startMs);
+            onUiUpdated.run();
+            showToast("یادآور برنامه «" + program.title + "» لغو شد", true);
+            return;
+        }
+
+        Runnable doSchedule = () -> {
+            if (EpgReminderManager.scheduleReminder(this, channel.uid, channel.name, program.title, program.startMs)) {
+                onUiUpdated.run();
+                showToast("یادآور برای ساعت " + program.getStartTimeFormatted() + " تنظیم شد", true);
+            }
+        };
+
+        if (Build.VERSION.SDK_INT >= 33
+                && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS)
+                != PackageManager.PERMISSION_GRANTED) {
+            pendingReminderAction = doSchedule;
+            notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS);
+            return;
+        }
+        doSchedule.run();
+    }
 
     private void openEpgSheet(ChannelItem initialChannel) {
         if (channels.isEmpty()) return;
@@ -1488,6 +1582,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
                 behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
                 behavior.setSkipCollapsed(true);
+                // Prevent BottomSheet vertical drag from hijacking program list scroll
+                behavior.setDraggable(false);
             }
         });
 
@@ -1495,7 +1591,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         FrameLayout contentFrame = view.findViewById(R.id.epgContentFrame);
         int screenH = getResources().getDisplayMetrics().heightPixels;
         ViewGroup.LayoutParams flp = contentFrame.getLayoutParams();
-        flp.height = Math.max(dp(260), Math.min(dp(500), Math.round(screenH * 0.50f)));
+        flp.height = Math.max(dp(260), Math.min(dp(520), Math.round(screenH * 0.52f)));
         contentFrame.setLayoutParams(flp);
 
         ImageView imgHeaderLogo = view.findViewById(R.id.imgEpgHeaderLogo);
@@ -1521,13 +1617,17 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         TextView txtEmptyMsg = view.findViewById(R.id.txtEpgEmptyMsg);
         TextView btnRetry = view.findViewById(R.id.btnEpgRetry);
 
-        rvPrograms.setLayoutManager(new LinearLayoutManager(this));
-        final EpgProgramAdapter programAdapter = new EpgProgramAdapter(resolveTvFocusEnabled());
-        rvPrograms.setAdapter(programAdapter);
-
         final ChannelItem[] activeChannel = {initialChannel != null ? initialChannel : channels.get(0)};
         final String[] desiredSource = {epgSource};
         final int[] loadGeneration = {0};
+
+        rvPrograms.setLayoutManager(new LinearLayoutManager(this));
+        rvPrograms.setNestedScrollingEnabled(true);
+        final EpgProgramAdapter[] programAdapterHolder = new EpgProgramAdapter[1];
+        programAdapterHolder[0] = new EpgProgramAdapter(resolveTvFocusEnabled(), (program, pos) ->
+                handleToggleProgramReminder(activeChannel[0], program,
+                        () -> programAdapterHolder[0].notifyItemChanged(pos)));
+        rvPrograms.setAdapter(programAdapterHolder[0]);
 
         final Runnable updateFilterChips = () -> {
             styleFilterChip(chipDur0, epgMinDurationMinutes == 0);
@@ -1539,6 +1639,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         };
 
         final Runnable updateSourceButtons = () -> {
+            ChannelSchedule cached = epgManager.getValidSchedule(activeChannel[0].uid);
+            String shownSource = (cached != null) ? cached.source : desiredSource[0];
             boolean iribSupported = IribConductorClient.isSupported(activeChannel[0].uid);
             if (!iribSupported) {
                 btnSourceIrib.setText("پایگاه صداوسیما (ناموجود)");
@@ -1546,7 +1648,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 applyOptionButtonStyle(btnSourceIrib, false);
                 applyOptionButtonStyle(btnSourceSepehr, true);
             } else {
-                boolean iribSelected = EpgManager.SOURCE_IRIB.equals(desiredSource[0]);
+                boolean iribSelected = EpgManager.SOURCE_IRIB.equals(shownSource);
                 btnSourceIrib.setText("پایگاه صداوسیما");
                 btnSourceIrib.setAlpha(1f);
                 applyOptionButtonStyle(btnSourceIrib, iribSelected);
@@ -1554,7 +1656,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
         };
 
-        final Runnable renderCachedOrFetch[] = new Runnable[1];
+        final Runnable[] renderCachedOrFetch = new Runnable[1];
         final boolean[] forceNextLoad = {false};
 
         final EpgDisplayCallback displaySchedule = new EpgDisplayCallback() {
@@ -1568,12 +1670,14 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 }
                 List<EpgProgram> filtered = sched.getFilteredPrograms(epgMinDurationMinutes);
                 long now = System.currentTimeMillis();
-                int scrollTo = programAdapter.setPrograms(filtered, now);
+                int scrollTo = programAdapterHolder[0].setPrograms(
+                        activeChannel[0].uid, filtered, now, epgMinDurationMinutes);
 
                 String srcText = EpgManager.SOURCE_IRIB.equals(sched.source) ? "پایگاه صداوسیما" : "سپهر";
                 int hiddenCount = sched.programs.size() - filtered.size();
                 String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " کوتاه پنهان") : "";
                 txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا ۲۴:۰۰" + filterNote);
+                updateSourceButtons.run();
 
                 loadingView.setVisibility(View.GONE);
                 if (filtered.isEmpty()) {
@@ -1611,7 +1715,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
             final int gen = ++loadGeneration[0];
 
-            if (!force && epgManager.hasMatchingValidSchedule(ch.uid, reqSource)) {
+            // If ANY valid schedule for today already exists for this channel, show it right away
+            if (!force && epgManager.hasValidSchedule(ch.uid)) {
                 ChannelSchedule cached = epgManager.getValidSchedule(ch.uid);
                 displaySchedule.show(cached);
                 return;
@@ -1622,7 +1727,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             emptyView.setVisibility(View.GONE);
             loadingView.setVisibility(View.VISIBLE);
 
-            epgManager.fetchChannelScheduleAsync(ch, reqSource, force, false, (schedule, errorMsg) -> mainHandler.post(() -> {
+            // Allow transparent fallback between sources since both carry the same broadcast schedule
+            epgManager.fetchChannelScheduleAsync(ch, reqSource, force, true, (schedule, errorMsg) -> mainHandler.post(() -> {
                 if (gen != loadGeneration[0] || !dialog.isShowing()) return;
                 if (schedule != null && !schedule.programs.isEmpty()) {
                     displaySchedule.show(schedule);
@@ -1637,6 +1743,20 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 }
             }));
         };
+
+        // Periodic live refresh inside open sheet (keeps progress bar & 1-min red circle up to date)
+        final Runnable sheetTick = new Runnable() {
+            @Override
+            public void run() {
+                if (!dialog.isShowing()) return;
+                if (rvPrograms.getVisibility() == View.VISIBLE) {
+                    programAdapterHolder[0].refreshLiveState();
+                }
+                mainHandler.postDelayed(this, EPG_TICK_INTERVAL_MS);
+            }
+        };
+        mainHandler.postDelayed(sheetTick, EPG_TICK_INTERVAL_MS);
+        dialog.setOnDismissListener(d -> mainHandler.removeCallbacks(sheetTick));
 
         // Channel switcher horizontal chips
         rvChips.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
@@ -1657,11 +1777,19 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 return;
             }
             desiredSource[0] = EpgManager.SOURCE_IRIB;
+            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
+            if (cur == null || !EpgManager.SOURCE_IRIB.equals(cur.source)) {
+                forceNextLoad[0] = true;
+            }
             renderCachedOrFetch[0].run();
         });
 
         btnSourceSepehr.setOnClickListener(v -> {
             desiredSource[0] = EpgManager.SOURCE_SEPEHR;
+            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
+            if (cur == null || !EpgManager.SOURCE_SEPEHR.equals(cur.source)) {
+                forceNextLoad[0] = true;
+            }
             renderCachedOrFetch[0].run();
         });
 
@@ -1701,7 +1829,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         renderCachedOrFetch[0].run();
         dialog.show();
         if (resolveTvFocusEnabled()) {
-            rvChips.post(() -> rvChips.requestFocus());
+            rvChips.post(rvChips::requestFocus);
         }
     }
 
@@ -1735,6 +1863,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         public ChipVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View v = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.item_epg_channel_chip, parent, false);
+            stripTouchFocusMode(v);
             if (!tvFocusEnabled) clearFocusRings(v);
             return new ChipVH(v);
         }
@@ -1861,7 +1990,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         });
 
         dialog.show();
-        rv.post(() -> rv.requestFocus());
+        if (resolveTvFocusEnabled()) {
+            rv.post(rv::requestFocus);
+        }
     }
 
     private static class EditCodesAdapter extends RecyclerView.Adapter<EditCodesAdapter.RowVH> {
@@ -1880,6 +2011,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         public RowVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View row = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.item_edit_code_row, parent, false);
+            stripTouchFocusMode(row);
             if (!tvFocusEnabled) clearFocusRings(row);
             return new RowVH(row);
         }
@@ -2005,7 +2137,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         applyFilter.run();
         dialog.show();
-        rvModels.post(() -> rvModels.requestFocus());
+        if (resolveTvFocusEnabled()) {
+            rvModels.post(rvModels::requestFocus);
+        }
     }
 
     private static class TvModelAdapter extends RecyclerView.Adapter<TvModelAdapter.ModelVH> {
@@ -2036,6 +2170,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         public ModelVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
             View row = LayoutInflater.from(parent.getContext())
                     .inflate(R.layout.item_tv_model, parent, false);
+            stripTouchFocusMode(row);
             if (!tvFocusEnabled) clearFocusRings(row);
             return new ModelVH(row);
         }
@@ -2082,17 +2217,27 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
     private void syncHeaderState() {
         if (btnRefresh == null) return;
-        btnRefresh.setText(isRefreshing ? "در حال بروزرسانی..." : "به روز رسانی");
         btnRefresh.setEnabled(!isRefreshing);
-        btnRefresh.setAlpha(isRefreshing ? 0.7f : 1f);
-
-        if (frameProgressText != null) {
-            btnCaptureFrames.setText(frameProgressText);
-        } else if (ImageCacheManager.MODE_SEPEHR_PREVIEW.equals(frameSource)) {
-            btnCaptureFrames.setText("بروزرسانی پیش‌نمایش");
-        } else {
-            btnCaptureFrames.setText("دریافت فریم اول");
+        btnRefresh.setAlpha(isRefreshing ? 0.65f : 1f);
+        if (isRefreshing) {
+            if (refreshSpinAnimator == null) {
+                refreshSpinAnimator = ObjectAnimator.ofFloat(btnRefresh, View.ROTATION, 0f, 360f);
+                refreshSpinAnimator.setDuration(900);
+                refreshSpinAnimator.setRepeatCount(ValueAnimator.INFINITE);
+                refreshSpinAnimator.setInterpolator(new LinearInterpolator());
+            }
+            if (!refreshSpinAnimator.isStarted()) refreshSpinAnimator.start();
+        } else if (refreshSpinAnimator != null) {
+            refreshSpinAnimator.cancel();
+            btnRefresh.setRotation(0f);
         }
+
+        if (ImageCacheManager.MODE_SEPEHR_PREVIEW.equals(frameSource)) {
+            TooltipCompat.setTooltipText(btnCaptureFrames, "بروزرسانی تصاویر پیش‌نمایش سپهر");
+        } else {
+            TooltipCompat.setTooltipText(btnCaptureFrames, "دریافت فریم اول");
+        }
+        btnCaptureFrames.setAlpha(isCapturingFrames ? 0.65f : 1f);
 
         if (epgBatchProgressText != null) {
             btnFetchAllEpg.setText(epgBatchProgressText);
@@ -2105,12 +2250,15 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
         }
 
-        btnSelectTvModel.setText("مدل تلویزیون: " + irManager.getSelectedBrand());
-        btnDefaultQuality.setText("کیفیت پیش‌فرض پخش: " + getDefaultQualityDisplayName());
-        btnEpgMinDuration.setText("فیلتر مدت برنامه‌ها: " + getEpgMinDurationLabel());
-        syncFrameSourceButtons();
-        syncEpgSourceButtons();
-        syncTvFocusToggle();
+        if (frameProgressText != null) {
+            txtHeaderProgress.setText(frameProgressText);
+            txtHeaderProgress.setVisibility(View.VISIBLE);
+        } else if (isRefreshing) {
+            txtHeaderProgress.setText("در حال بروزرسانی لیست شبکه‌ها...");
+            txtHeaderProgress.setVisibility(View.VISIBLE);
+        } else {
+            txtHeaderProgress.setVisibility(View.GONE);
+        }
     }
 
     private void loadSavedCodes() {
@@ -2240,6 +2388,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     protected void onDestroy() {
         super.onDestroy();
         mainHandler.removeCallbacksAndMessages(null);
+        if (refreshSpinAnimator != null) {
+            refreshSpinAnimator.cancel();
+            refreshSpinAnimator = null;
+        }
         if (exoPlayer != null) {
             exoPlayer.release();
             exoPlayer = null;

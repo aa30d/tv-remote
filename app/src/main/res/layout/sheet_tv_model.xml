@@ -48,7 +48,6 @@
             android:src="@drawable/ic_close"
             android:tint="#6B7280"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 
@@ -84,7 +83,6 @@
                 android:textColor="@color/white"
                 android:textSize="12sp"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:foreground="@drawable/fg_tv_focus" />
 
             <TextView
@@ -99,7 +97,6 @@
                 android:textColor="@color/text_dark"
                 android:textSize="12sp"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:foreground="@drawable/fg_tv_focus" />
         </LinearLayout>
 
@@ -161,7 +158,6 @@
             android:textColor="#DC2626"
             android:textSize="12.5sp"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:foreground="@drawable/fg_tv_focus" />
 
         <TextView
@@ -176,7 +172,6 @@
             android:textColor="@color/white"
             android:textSize="12.5sp"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 </LinearLayout>

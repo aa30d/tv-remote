@@ -20,11 +20,14 @@ public class ChannelSchedule {
         public final EpgProgram current;
         public final EpgProgram next;
         public final int progressPermille;
+        public final boolean currentMatchesMinDuration;
 
-        public CurrentNextResult(EpgProgram current, EpgProgram next, int progressPermille) {
+        public CurrentNextResult(EpgProgram current, EpgProgram next, int progressPermille,
+                                 boolean currentMatchesMinDuration) {
             this.current = current;
             this.next = next;
             this.progressPermille = progressPermille;
+            this.currentMatchesMinDuration = currentMatchesMinDuration;
         }
     }
 
@@ -94,11 +97,13 @@ public class ChannelSchedule {
         int minSec = minDurationMinutes > 0 ? minDurationMinutes * 60 : 0;
 
         EpgProgram current = null;
+        boolean matchesMin = false;
         // Prefer matching a program that satisfies the duration filter (scan backward so latest-starting active wins)
         for (int i = programs.size() - 1; i >= 0; i--) {
             EpgProgram p = programs.get(i);
             if (p.durationSeconds >= minSec && p.isActiveAt(nowMs)) {
                 current = p;
+                matchesMin = true;
                 break;
             }
         }
@@ -108,6 +113,7 @@ public class ChannelSchedule {
                 EpgProgram p = programs.get(i);
                 if (p.isActiveAt(nowMs)) {
                     current = p;
+                    matchesMin = false;
                     break;
                 }
             }
@@ -124,7 +130,7 @@ public class ChannelSchedule {
         }
 
         int progress = current != null ? current.getProgressPermille(nowMs) : -1;
-        return new CurrentNextResult(current, next, progress);
+        return new CurrentNextResult(current, next, progress, matchesMin);
     }
 
     public JSONObject toJson() {

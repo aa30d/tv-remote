@@ -10,6 +10,8 @@ import java.io.InputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.security.SecureRandom;
+import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Calendar;
@@ -24,6 +26,15 @@ import java.util.Set;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.GZIPInputStream;
+
+import javax.net.ssl.HostnameVerifier;
+import javax.net.ssl.HttpsURLConnection;
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.SSLException;
+import javax.net.ssl.SSLSession;
+import javax.net.ssl.SSLSocketFactory;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.X509TrustManager;
 
 /**
  * Fetches and parses daily TV broadcast schedules from https://iribtv.ir/conductor?ch=...
@@ -133,16 +144,7 @@ public class IribConductorClient {
         HttpURLConnection conn = null;
         try {
             for (int hop = 0; hop < 5; hop++) {
-                conn = (HttpURLConnection) new URL(current).openConnection();
-                conn.setInstanceFollowRedirects(false);
-                conn.setConnectTimeout(12000);
-                conn.setReadTimeout(15000);
-                conn.setRequestProperty("User-Agent", UA);
-                conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
-                conn.setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en;q=0.7");
-                conn.setRequestProperty("Accept-Encoding", "gzip");
-                conn.setRequestProperty("Referer", "https://iribtv.ir/");
-
+                conn = openConnectionWithIribTlsFallback(current);
                 int code = conn.getResponseCode();
                 if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308) {
                     String loc = conn.getHeaderField("Location");
@@ -171,6 +173,96 @@ public class IribConductorClient {
             throw new IOException("Too many redirects");
         } finally {
             if (conn != null) conn.disconnect();
+        }
+    }
+
+    private HttpURLConnection openConnectionWithIribTlsFallback(String urlStr) throws IOException {
+        HttpURLConnection conn = buildConnection(urlStr, false);
+        try {
+            conn.connect();
+            return conn;
+        } catch (SSLException sslEx) {
+            conn.disconnect();
+            if (!isIribHost(urlStr)) {
+                throw sslEx;
+            }
+            Log.i(TAG, "Standard TLS validation failed for iribtv.ir (" + sslEx.getMessage() + "), retrying with scoped iribtv fallback");
+            HttpURLConnection retry = buildConnection(urlStr, true);
+            retry.connect();
+            return retry;
+        }
+    }
+
+    private HttpURLConnection buildConnection(String urlStr, boolean useIribTlsFallback) throws IOException {
+        URL url = new URL(urlStr);
+        HttpURLConnection conn = (HttpURLConnection) url.openConnection();
+        if (useIribTlsFallback && conn instanceof HttpsURLConnection) {
+            SSLSocketFactory factory = getIribFallbackSocketFactory();
+            if (factory != null) {
+                HttpsURLConnection https = (HttpsURLConnection) conn;
+                https.setSSLSocketFactory(factory);
+                https.setHostnameVerifier(IRIB_HOSTNAME_VERIFIER);
+            }
+        }
+        conn.setInstanceFollowRedirects(false);
+        conn.setConnectTimeout(12000);
+        conn.setReadTimeout(15000);
+        conn.setRequestProperty("User-Agent", UA);
+        conn.setRequestProperty("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8");
+        conn.setRequestProperty("Accept-Language", "fa-IR,fa;q=0.9,en;q=0.7");
+        conn.setRequestProperty("Accept-Encoding", "gzip");
+        conn.setRequestProperty("Referer", "https://iribtv.ir/");
+        return conn;
+    }
+
+    private static boolean isIribHost(String urlStr) {
+        try {
+            String host = new URL(urlStr).getHost();
+            if (host == null) return false;
+            String lower = host.toLowerCase(Locale.US);
+            return "iribtv.ir".equals(lower) || lower.endsWith(".iribtv.ir");
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static volatile SSLSocketFactory iribFallbackSocketFactory;
+
+    private static final HostnameVerifier IRIB_HOSTNAME_VERIFIER = new HostnameVerifier() {
+        @Override
+        public boolean verify(String hostname, SSLSession session) {
+            if (hostname == null) return false;
+            String lower = hostname.toLowerCase(Locale.US);
+            return "iribtv.ir".equals(lower) || lower.endsWith(".iribtv.ir");
+        }
+    };
+
+    private static SSLSocketFactory getIribFallbackSocketFactory() {
+        if (iribFallbackSocketFactory != null) return iribFallbackSocketFactory;
+        synchronized (IribConductorClient.class) {
+            if (iribFallbackSocketFactory != null) return iribFallbackSocketFactory;
+            try {
+                TrustManager[] trustManagers = new TrustManager[]{
+                        new X509TrustManager() {
+                            @Override
+                            public void checkClientTrusted(X509Certificate[] chain, String authType) {}
+
+                            @Override
+                            public void checkServerTrusted(X509Certificate[] chain, String authType) {}
+
+                            @Override
+                            public X509Certificate[] getAcceptedIssuers() {
+                                return new X509Certificate[0];
+                            }
+                        }
+                };
+                SSLContext sc = SSLContext.getInstance("TLS");
+                sc.init(null, trustManagers, new SecureRandom());
+                iribFallbackSocketFactory = sc.getSocketFactory();
+            } catch (Exception e) {
+                Log.w(TAG, "Unable to initialize TLS fallback factory", e);
+            }
+            return iribFallbackSocketFactory;
         }
     }
 

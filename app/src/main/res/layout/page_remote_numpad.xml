@@ -17,19 +17,15 @@
 
         <TextView android:id="@+id/key1" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="1" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="2" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <ImageButton android:id="@+id/keyChUp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="کانال بعد" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_chevron_up"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 
@@ -42,19 +38,15 @@
 
         <TextView android:id="@+id/key4" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="4" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key5" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="5" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="6" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <ImageButton android:id="@+id/keyChDown" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="کانال قبل" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_chevron_down"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 
@@ -67,19 +59,15 @@
 
         <TextView android:id="@+id/key7" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="7" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key8" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="8" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key9" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="9" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <ImageButton android:id="@+id/keyList" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="لیست" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_list"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 
@@ -92,19 +80,15 @@
 
         <ImageButton android:id="@+id/keyBack" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="بازگشت" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_backspace"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <TextView android:id="@+id/key0" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="0" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <ImageButton android:id="@+id/keyHome" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="خانه" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_home"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
         <ImageButton android:id="@+id/keySettings" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="تنظیمات" android:padding="15dp" android:scaleType="fitCenter" android:src="@drawable/ic_settings"
         android:focusable="true"
-        android:focusableInTouchMode="true"
         android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 

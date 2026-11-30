@@ -35,7 +35,6 @@
             android:src="@drawable/ic_close"
             android:tint="#6B7280"
             android:focusable="true"
-            android:focusableInTouchMode="true"
             android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
 
@@ -84,7 +83,6 @@
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:foreground="@drawable/fg_tv_focus">
 
                 <TextView
@@ -115,7 +113,6 @@
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:foreground="@drawable/fg_tv_focus">
 
                 <TextView
@@ -152,7 +149,6 @@
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:foreground="@drawable/fg_tv_focus">
 
                 <TextView
@@ -184,7 +180,6 @@
                 android:orientation="horizontal"
                 android:paddingHorizontal="10dp"
                 android:focusable="true"
-                android:focusableInTouchMode="true"
                 android:foreground="@drawable/fg_tv_focus">
 
                 <TextView
