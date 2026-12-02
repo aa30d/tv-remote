@@ -128,7 +128,7 @@ public class EpgReminderManager {
         if (!canExact) {
             try {
                 PendingIntent showIntent = buildShowIntent(context, key, uid);
-                am.setAlarmClock(new AlarmManager.AlarmClock(startMs, showIntent), pi);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(startMs, showIntent), pi);
                 return;
             } catch (SecurityException se) {
                 Log.w(TAG, "setAlarmClock unavailable, falling back to inexact alarm", se);
