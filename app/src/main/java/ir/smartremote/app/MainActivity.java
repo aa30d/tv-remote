@@ -363,7 +363,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         if (index < 0) return;
         ChannelItem channel = channels.get(index);
         RecyclerView rv = findViewById(R.id.channelsRecycler);
-        if (rv != null && channelAdapter != null) {
+        if (rv != null && rv.getLayoutManager() instanceof GridLayoutManager) {
             ((GridLayoutManager) rv.getLayoutManager()).scrollToPositionWithOffset(index, dp(8));
         }
         openEpgSheet(channel);
