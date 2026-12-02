@@ -222,7 +222,7 @@
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
                 android:layout_marginBottom="6dp"
-                android:text="نادیده گرفتن برنامه‌های کوتاه‌تر از (در کارت شبکه‌ها):"
+                android:text="حداقل مدت برنامه (در جدول پخش و کارت شبکه‌ها):"
                 android:textColor="@color/text_muted"
                 android:textSize="12sp"
                 android:textStyle="bold" />
