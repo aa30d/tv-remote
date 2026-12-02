@@ -382,7 +382,7 @@ public class CornerDraggableBar extends LinearLayout {
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (animating) return;
+        if (animating || !(getParent() instanceof View)) return;
         // Keep the bar flush with its edge after any re-layout (rotation, size change)
         // while preserving the offset along that edge.
         if (edge == EDGE_LEFT || edge == EDGE_RIGHT) {

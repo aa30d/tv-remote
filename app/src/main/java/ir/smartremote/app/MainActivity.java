@@ -956,7 +956,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
     private void restoreRemoteBarDock() {
         applyRemoteBarEdge(remoteBarEdge, remoteBarHorizontal);
-        remoteBottomBar.post(() -> remoteBottomBar.applyAlongOffset(alongOffsetFor(remoteBarEdge)));
+        runAfterLayout(remoteBottomBar, () -> remoteBottomBar.applyAlongOffset(alongOffsetFor(remoteBarEdge)));
     }
 
     private void saveRemoteBarEdge() {
@@ -1110,7 +1110,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     /** FLIP: scale/translate from the old rect into the freshly laid-out one. */
     private void playFlipAnimation(float firstLeft, float firstTop, int firstWidth, int firstHeight,
                                    float touchX, float touchY) {
-        remoteBottomBar.post(() -> {
+        runAfterLayout(remoteBottomBar, () -> {
             int lastW = Math.max(1, remoteBottomBar.getWidth());
             int lastH = Math.max(1, remoteBottomBar.getHeight());
             float baseLeft = remoteBottomBar.getLeft();
@@ -1149,6 +1149,26 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                         remoteBottomBar.finishFlip();
                     })
                     .start();
+        });
+    }
+
+    /** Runs the action once the view has a real measured size. */
+    private void runAfterLayout(View view, Runnable action) {
+        if (view == null) return;
+        if (view.getWidth() > 0 && view.getHeight() > 0 && view.isLaidOut()) {
+            action.run();
+            return;
+        }
+        final android.view.ViewTreeObserver observer = view.getViewTreeObserver();
+        observer.addOnGlobalLayoutListener(new android.view.ViewTreeObserver.OnGlobalLayoutListener() {
+            @Override
+            public void onGlobalLayout() {
+                android.view.ViewTreeObserver current = view.getViewTreeObserver();
+                if (current.isAlive()) {
+                    current.removeOnGlobalLayoutListener(this);
+                }
+                action.run();
+            }
         });
     }
 
