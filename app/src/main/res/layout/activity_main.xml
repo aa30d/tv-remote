@@ -30,7 +30,7 @@
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"
                 android:paddingVertical="12dp"
-                app:layout_scrollFlags="scroll">
+                app:layout_scrollFlags="scroll|enterAlways|snap">
 
                 <!-- Top Bar: App Title + Icon Buttons (Refresh, Capture Frame, Settings) -->
                 <LinearLayout
@@ -90,6 +90,20 @@
                         android:padding="9dp"
                         android:scaleType="fitCenter"
                         android:src="@drawable/ic_schedule"
+                        android:tint="@color/white" />
+
+                    <ImageButton
+                        android:id="@+id/btnHeaderFollowed"
+                        android:layout_width="40dp"
+                        android:layout_height="40dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_dark_pill"
+                        android:contentDescription="برنامه‌های دنبال‌شده"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:padding="9dp"
+                        android:scaleType="fitCenter"
+                        android:src="@drawable/ic_follow"
                         android:tint="@color/white" />
 
                     <ImageButton
@@ -614,19 +628,6 @@
             android:scaleType="fitCenter"
             android:src="@drawable/ic_ellipsis" />
 
-        <!-- Opens the followed-programs drawer (bookmark, under the menu key) -->
-        <ImageButton
-            android:id="@+id/btnRemoteFollowed"
-            android:layout_width="30dp"
-            android:layout_height="30dp"
-            android:layout_marginTop="6dp"
-            android:background="@drawable/bg_dark_pill"
-            android:contentDescription="برنامه‌های دنبال‌شده"
-            android:focusable="true"
-            android:foreground="@drawable/fg_tv_focus_oval"
-            android:padding="6dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_follow" />
     </ir.smartremote.app.CornerDraggableBar>
 
     <!-- Fullscreen Video Container -->

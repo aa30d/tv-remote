@@ -115,6 +115,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private FrameExtractor frameExtractor;
     private EpgManager epgManager;
     private FollowedProgramManager followedPrograms;
+    private static final String TOAST_TAG = "sheet_toast_chip";
+    private final java.util.List<java.lang.ref.WeakReference<BottomSheetDialog>> openSheets =
+            new java.util.ArrayList<>();
     private final ExecutorService bgPool = Executors.newCachedThreadPool();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -448,6 +451,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     private void setupHeaderButtons() {
+
+        findViewById(R.id.btnHeaderFollowed).setOnClickListener(v -> openFollowedProgramsSheet());
+        TooltipCompat.setTooltipText(findViewById(R.id.btnHeaderFollowed), "برنامه‌های دنبال‌شده");
         btnRefresh.setOnClickListener(v -> onRefreshClicked());
         btnCaptureFrames.setOnClickListener(v -> onCaptureFramesClicked());
         btnHeaderSettings.setOnClickListener(v -> openSettingsSheet());
@@ -627,7 +633,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     // ==================== FOLLOWED PROGRAMS SHEET (separate drawer) ====================
 
     private void openFollowedProgramsSheet() {
-        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        final BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_follow_manage, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -649,9 +655,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         });
 
         containerFollowedAirings = view.findViewById(R.id.containerFollowedAirings);
-        containerFollowedRules = view.findViewById(R.id.containerFollowedRules);
         txtFollowedAiringsEmpty = view.findViewById(R.id.txtFollowedAiringsEmpty);
-        txtFollowedRulesEmpty = view.findViewById(R.id.txtFollowedRulesEmpty);
 
         TextView subtitle = view.findViewById(R.id.txtFollowManageSubtitle);
         subtitle.setText("حداقل مدت: " + (followMinDurationMinutes == 0
@@ -661,12 +665,52 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         view.findViewById(R.id.btnCloseFollowManage).setOnClickListener(v -> dialog.dismiss());
         view.findViewById(R.id.btnFollowManageAdd).setOnClickListener(v ->
                 openFollowProgramDialog(null, null));
+        view.findViewById(R.id.btnFollowManageRules).setOnClickListener(v -> {
+            dialog.dismiss();
+            openFollowedRulesSheet();
+        });
 
         refreshFollowedSections();
         dialog.setOnDismissListener(d -> {
             containerFollowedAirings = null;
-            containerFollowedRules = null;
             txtFollowedAiringsEmpty = null;
+        });
+        dialog.show();
+    }
+
+    /** Rules live in their own drawer (the airings drawer only lists today's broadcasts). */
+    private void openFollowedRulesSheet() {
+        final BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
+        View view = LayoutInflater.from(this).inflate(R.layout.sheet_follow_rules, null);
+        configureDialogFocus(view);
+        dialog.setContentView(view);
+
+        View scroll = view.findViewById(R.id.followRulesScroll);
+        int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.60f);
+        ViewGroup.LayoutParams scrollLp = scroll.getLayoutParams();
+        scrollLp.height = maxH;
+        scroll.setLayoutParams(scrollLp);
+
+        dialog.setOnShowListener(d -> {
+            FrameLayout bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet == null) return;
+            BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+            behavior.setSkipCollapsed(true);
+            behavior.setFitToContents(true);
+            behavior.setDraggable(false);
+            behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        });
+
+        containerFollowedRules = view.findViewById(R.id.containerFollowedRules);
+        txtFollowedRulesEmpty = view.findViewById(R.id.txtFollowedRulesEmpty);
+
+        view.findViewById(R.id.btnCloseFollowRules).setOnClickListener(v -> dialog.dismiss());
+        view.findViewById(R.id.btnFollowRulesAdd).setOnClickListener(v ->
+                openFollowProgramDialog(null, null));
+
+        refreshFollowedSections();
+        dialog.setOnDismissListener(d -> {
+            containerFollowedRules = null;
             txtFollowedRulesEmpty = null;
         });
         dialog.show();
@@ -675,7 +719,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     // ==================== DEDICATED SETTINGS BOTTOM SHEET ====================
 
     private void openSettingsSheet() {
-        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        final BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_settings, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -926,8 +970,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         ImageButton btnChDown = findViewById(R.id.btnRemoteChDown);
 
         btnMenu.setOnClickListener(v -> toggleRemotePanel());
-        ImageButton btnFollowed = findViewById(R.id.btnRemoteFollowed);
-        btnFollowed.setOnClickListener(v -> openFollowedProgramsSheet());
         btnVolDown.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_DOWN, true));
         btnVolUp.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_UP, true));
         btnPower.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_POWER, false));
@@ -1665,7 +1707,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     private void openLiveQualitySheet() {
-        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_quality, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -1732,7 +1774,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     private void openDefaultQualitySheet() {
-        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_quality, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -2058,7 +2100,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
     private void openEpgSheet(ChannelItem initialChannel) {
         if (channels.isEmpty()) return;
-        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        final BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_epg, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -2387,7 +2429,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     private void showFollowRuleEditor(final FollowedProgram rule) {
-        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        final BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.dialog_follow_program, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -2650,9 +2692,14 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
     /** Rebuilds today's airings + rule list inside the open settings sheet. */
     private void refreshFollowedSections() {
-        if (containerFollowedAirings == null || containerFollowedRules == null) return;
+        renderFollowedAirings();
+        renderFollowedRules();
+    }
+
+    /** "پخش امروز" list of the followed-programs drawer. */
+    private void renderFollowedAirings() {
+        if (containerFollowedAirings == null) return;
         containerFollowedAirings.removeAllViews();
-        containerFollowedRules.removeAllViews();
 
         List<FollowedProgramManager.Airing> airings =
                 followedPrograms.getTodayAirings(channels, epgManager, followMinDurationMinutes);
@@ -2670,16 +2717,20 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             boolean past = airing.program.endMs <= now;
             row.setAlpha(past ? 0.55f : 1f);
             if (live) {
-                // Solid accent background: white text stays readable (the old
-                // translucent background made it unreadable).
-                row.setBackgroundResource(R.drawable.bg_follow_live);
-                title.setTextColor(0xFFFFFFFF);
-                time.setTextColor(0xFFFFFFFF);
-                channel.setTextColor(0xFFFFFFFF);
+                // Same look as the "در حال پخش" row of the EPG sheet.
+                row.setBackgroundResource(R.drawable.bg_model_selected);
             }
             containerFollowedAirings.addView(row);
         }
-        txtFollowedAiringsEmpty.setVisibility(airings.isEmpty() ? View.VISIBLE : View.GONE);
+        if (txtFollowedAiringsEmpty != null) {
+            txtFollowedAiringsEmpty.setVisibility(airings.isEmpty() ? View.VISIBLE : View.GONE);
+        }
+    }
+
+    /** Rules list of the dedicated rules drawer. */
+    private void renderFollowedRules() {
+        if (containerFollowedRules == null) return;
+        containerFollowedRules.removeAllViews();
 
         List<FollowedProgram> rules = followedPrograms.load();
         for (FollowedProgram rule : rules) {
@@ -2725,7 +2776,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             });
             containerFollowedRules.addView(row);
         }
-        txtFollowedRulesEmpty.setVisibility(rules.isEmpty() ? View.VISIBLE : View.GONE);
+        if (txtFollowedRulesEmpty != null) {
+            txtFollowedRulesEmpty.setVisibility(rules.isEmpty() ? View.VISIBLE : View.GONE);
+        }
     }
 
     /** Opens the system battery-optimization list so reminders are not delayed. */
@@ -2842,7 +2895,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     // ==================== BOTTOM SHEET: EDIT CHANNEL CODES ====================
 
     private void openEditCodesSheet() {
-        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_edit_codes, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -2993,7 +3046,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     // ==================== BOTTOM SHEET: TV MODEL SELECTOR (IRREMOTE DB) ====================
 
     private void openTvModelSheet() {
-        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        BottomSheetDialog dialog = trackSheet(new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog));
         View view = LayoutInflater.from(this).inflate(R.layout.sheet_tv_model, null);
         configureDialogFocus(view);
         dialog.setContentView(view);
@@ -3217,16 +3270,97 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
     }
 
+    /** Registers a bottom sheet so toast messages can be drawn above it. */
+    private BottomSheetDialog trackSheet(BottomSheetDialog dialog) {
+        openSheets.add(new java.lang.ref.WeakReference<>(dialog));
+        return dialog;
+    }
+
+    private BottomSheetDialog topShowingSheet() {
+        for (int i = openSheets.size() - 1; i >= 0; i--) {
+            BottomSheetDialog d = openSheets.get(i).get();
+            if (d == null) {
+                openSheets.remove(i);
+                continue;
+            }
+            if (d.isShowing()) return d;
+        }
+        return null;
+    }
+
     private void showToast(String message, boolean success) {
+        // A bottom sheet lives in its own window above the activity, so the
+        // activity chip would be hidden behind it. Draw the chip inside the
+        // sheet's window instead (and let the user dismiss it by tapping).
+        BottomSheetDialog sheet = topShowingSheet();
+        if (sheet != null && showToastInSheet(sheet, message, success)) {
+            return;
+        }
+
         toastText.setText(message);
         toastIcon.setColorFilter(success ? 0xFF34D399 : 0xFFF87171);
         toastChip.setVisibility(View.VISIBLE);
         toastChip.setAlpha(1f);
+        toastChip.setOnClickListener(v -> {
+            if (hideToastRunnable != null) mainHandler.removeCallbacks(hideToastRunnable);
+            toastChip.setVisibility(View.GONE);
+        });
 
         if (hideToastRunnable != null) mainHandler.removeCallbacks(hideToastRunnable);
         hideToastRunnable = () -> toastChip.animate().alpha(0f).setDuration(220)
                 .withEndAction(() -> toastChip.setVisibility(View.GONE)).start();
-        mainHandler.postDelayed(hideToastRunnable, 2800);
+        mainHandler.postDelayed(hideToastRunnable, 3200);
+    }
+
+    /** Draws a dismissible chip at the top of the sheet's window (above the sheet). */
+    private boolean showToastInSheet(BottomSheetDialog sheet, String message, boolean success) {
+        android.view.Window window = sheet.getWindow();
+        if (window == null) return false;
+        View decor = window.getDecorView();
+        if (!(decor instanceof ViewGroup)) return false;
+        final ViewGroup root = (ViewGroup) decor;
+
+        View previous = root.findViewWithTag(TOAST_TAG);
+        if (previous != null) root.removeView(previous);
+
+        LinearLayout chip = new LinearLayout(this);
+        chip.setTag(TOAST_TAG);
+        chip.setOrientation(LinearLayout.HORIZONTAL);
+        chip.setGravity(Gravity.CENTER_VERTICAL);
+        chip.setBackgroundResource(R.drawable.bg_toast_chip);
+        chip.setElevation(dp(16));
+        chip.setPadding(dp(14), dp(8), dp(14), dp(8));
+
+        ImageView icon = new ImageView(this);
+        LinearLayout.LayoutParams iconLp = new LinearLayout.LayoutParams(dp(15), dp(15));
+        iconLp.setMarginEnd(dp(7));
+        icon.setLayoutParams(iconLp);
+        icon.setImageResource(R.drawable.ic_check);
+        icon.setColorFilter(success ? 0xFF34D399 : 0xFFF87171);
+
+        TextView text = new TextView(this);
+        text.setText(message);
+        text.setTextColor(0xFFFFFFFF);
+        text.setTextSize(12f);
+        text.setMaxWidth(dp(280));
+
+        chip.addView(icon);
+        chip.addView(text);
+        chip.setOnClickListener(v -> root.removeView(chip));
+
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT);
+        lp.gravity = Gravity.TOP | Gravity.CENTER_HORIZONTAL;
+        lp.topMargin = dp(16) + getStatusBarHeightPx();
+        chip.setLayoutParams(lp);
+        chip.setAlpha(0f);
+        root.addView(chip);
+        chip.animate().alpha(1f).setDuration(160).start();
+
+        mainHandler.postDelayed(() -> {
+            if (chip.getParent() == root) root.removeView(chip);
+        }, 3600);
+        return true;
     }
 
     @Override
