@@ -342,6 +342,105 @@
                 android:text="حالت تلویزیون (فوکوس D-Pad)"
                 android:textColor="@color/text_dark"
                 android:textSize="12.5sp" />
+
+            <!-- ================= Followed Programs ================= -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="#E5E7EB" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="دنبال کردن برنامه‌ها"
+                    android:textColor="@color/text_dark"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/btnSettingsAddFollow"
+                    android:layout_width="wrap_content"
+                    android:layout_height="30dp"
+                    android:background="@drawable/bg_sheet_btn_cyan"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:paddingHorizontal="12dp"
+                    android:text="افزودن برنامه"
+                    android:textColor="@color/white"
+                    android:textSize="11.5sp"
+                    android:textStyle="bold" />
+            </LinearLayout>
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:text="پخش امروز برنامه‌های دنبال‌شده"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <LinearLayout
+                android:id="@+id/containerFollowedAirings"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/txtFollowedAiringsEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="امروز پخشی برای برنامه‌های دنبال‌شده پیدا نشد"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="ویرایش برنامه‌های دنبال‌شده"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <LinearLayout
+                android:id="@+id/containerFollowedRules"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="vertical" />
+
+            <TextView
+                android:id="@+id/btnSettingsBattery"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_sheet_btn_white"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center"
+                android:text="رفع محدودیت باتری برای یادآورها"
+                android:textColor="@color/text_dark"
+                android:textSize="12sp" />
+
+            <TextView
+                android:id="@+id/txtFollowedRulesEmpty"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text="هنوز برنامه‌ای دنبال نمی‌شود. از جدول پخش یا دکمه «افزودن برنامه» استفاده کنید."
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 </LinearLayout>

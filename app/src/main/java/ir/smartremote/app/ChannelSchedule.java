@@ -74,15 +74,52 @@ public class ChannelSchedule {
     public boolean isValidNow() {
         if (programs.isEmpty()) return false;
         long now = System.currentTimeMillis();
-        return now < expiresAtMs && getTodayTehranDate().equals(tehranDate);
+        // Expiry is the end time of the last program (see EpgManager).
+        // Date check removed: a schedule fetched for today stays valid
+        // into the early morning until its last program ends.
+        return now < expiresAtMs;
+    }
+
+    public long getLastProgramEndMs() {
+        long max = 0L;
+        for (EpgProgram p : programs) {
+            if (p.endMs > max) max = p.endMs;
+        }
+        return max;
     }
 
     public List<EpgProgram> getFilteredPrograms(int minDurationMinutes) {
+        return getFilteredPrograms(minDurationMinutes, System.currentTimeMillis());
+    }
+
+    /**
+     * Filters by minimum duration, but the current program and the next
+     * upcoming program are always kept even when shorter than the minimum.
+     */
+    public List<EpgProgram> getFilteredPrograms(int minDurationMinutes, long nowMs) {
         if (minDurationMinutes <= 0) return programs;
         int minSec = minDurationMinutes * 60;
+
+        EpgProgram current = null;
+        for (int i = programs.size() - 1; i >= 0; i--) {
+            if (programs.get(i).isActiveAt(nowMs)) {
+                current = programs.get(i);
+                break;
+            }
+        }
+        EpgProgram next = null;
+        for (int i = 0; i < programs.size(); i++) {
+            EpgProgram p = programs.get(i);
+            if (p == current) continue;
+            if (p.startMs > nowMs) {
+                next = p;
+                break;
+            }
+        }
+
         List<EpgProgram> out = new ArrayList<>();
         for (EpgProgram p : programs) {
-            if (p.durationSeconds >= minSec) {
+            if (p.durationSeconds >= minSec || p == current || p == next) {
                 out.add(p);
             }
         }
@@ -119,11 +156,13 @@ public class ChannelSchedule {
             }
         }
 
+        // Next program is always the immediate upcoming one, even when
+        // shorter than the minimum duration filter.
         EpgProgram next = null;
         for (int i = 0; i < programs.size(); i++) {
             EpgProgram p = programs.get(i);
             if (p == current) continue;
-            if (p.startMs > nowMs && p.durationSeconds >= minSec) {
+            if (p.startMs > nowMs) {
                 next = p;
                 break;
             }

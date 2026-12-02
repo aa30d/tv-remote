@@ -98,6 +98,76 @@ public class ImageCacheManager {
         return uid.replaceAll("[^a-zA-Z0-9_-]", "_");
     }
 
+    /** Cached thumbnails older than this (with no valid schedule) are discarded. */
+    public static final long STALE_IMAGE_MAX_AGE_MS = 60L * 60L * 1000L;
+
+    /**
+     * Deletes every cached image of a channel (captured frames for both sources,
+     * legacy frame and Sepehr preview) and drops it from the memory cache, so the
+     * next bind downloads a fresh image. Used when a program has ended.
+     */
+    public void expireChannelImages(String uid) {
+        if (uid == null) return;
+        String s = sanitize(uid);
+        String[] names = {
+                s + "_frame.jpg",
+                s + "_frame_tw.jpg",
+                s + "_frame_sp.jpg",
+                s + "_preview.jpg"
+        };
+        for (String name : names) {
+            File f = new File(diskDir, name);
+            if (f.exists()) f.delete();
+        }
+        memCache.remove(MODE_TELEWEBION + ":" + uid);
+        memCache.remove(MODE_SEPEHR + ":" + uid);
+        memCache.remove(MODE_SEPEHR_PREVIEW + ":" + uid);
+    }
+
+    /**
+     * Removes cached thumbnails that are stale: files older than one hour that
+     * belong to channels with no valid (fresh) schedule, plus files of channels
+     * that no longer exist. Channels in {@code keepUids} with a valid schedule
+     * are preserved.
+     */
+    public void expireStaleImages(Set<String> keepUids) {
+        File[] files = diskDir.listFiles();
+        if (files == null) return;
+        Set<String> keep = new HashSet<>();
+        if (keepUids != null) {
+            for (String uid : keepUids) {
+                if (uid != null) keep.add(sanitize(uid));
+            }
+        }
+        long now = System.currentTimeMillis();
+        boolean removedAny = false;
+        for (File f : files) {
+            if (!f.isFile()) continue;
+            String name = f.getName();
+            if (name.endsWith(".tmp")) {
+                f.delete();
+                continue;
+            }
+            if (!(name.endsWith(".jpg") || name.endsWith(".png"))) continue;
+            String base = name;
+            int dot = base.lastIndexOf('.');
+            if (dot > 0) base = base.substring(0, dot);
+            String uid = base;
+            for (String suffix : new String[]{"_frame_tw", "_frame_sp", "_frame", "_preview", "_logo"}) {
+                if (uid.endsWith(suffix)) {
+                    uid = uid.substring(0, uid.length() - suffix.length());
+                    break;
+                }
+            }
+            if (keep.contains(uid)) continue;
+            boolean stale = (now - f.lastModified()) > STALE_IMAGE_MAX_AGE_MS;
+            if (stale && f.delete()) removedAny = true;
+        }
+        if (removedAny) {
+            memCache.evictAll();
+        }
+    }
+
     /**
      * Saves a captured first-frame bitmap to persistent disk cache + updates memory cache immediately.
      */

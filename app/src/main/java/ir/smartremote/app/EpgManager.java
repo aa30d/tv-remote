@@ -20,7 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Coordinates daily EPG fetching (from iribtv.ir/conductor or Sepehr API),
- * disk caching until 12 midnight Tehran time, duration filtering, and live updates.
+ * disk caching until the end time of the last program, duration filtering,
+ * and live updates. Current-program display priority: EPG schedule first,
+ * then Sepehr apiProgram fallback.
  */
 public class EpgManager {
     private static final String TAG = "EpgManager";
@@ -67,6 +69,16 @@ public class EpgManager {
                 while ((n = fis.read(buf)) > 0) baos.write(buf, 0, n);
                 JSONObject obj = new JSONObject(new String(baos.toByteArray(), StandardCharsets.UTF_8));
                 ChannelSchedule sched = ChannelSchedule.fromJson(obj);
+                if (sched != null) {
+                    // Older cache files expire at Tehran midnight; re-derive the
+                    // expiry from the last program so a schedule lives exactly as
+                    // long as it has programs.
+                    long lastEnd = sched.getLastProgramEndMs();
+                    if (lastEnd > 0 && sched.expiresAtMs != lastEnd) {
+                        sched = new ChannelSchedule(sched.uid, sched.source, sched.tehranDate,
+                                sched.fetchedAtMs, lastEnd, sched.programs);
+                    }
+                }
                 if (sched != null && sched.isValidNow()) {
                     schedules.put(sched.uid, sched);
                 } else {
@@ -206,6 +218,21 @@ public class EpgManager {
         return a.equals(b);
     }
 
+    /**
+     * Builds a schedule whose expiry is the end time of its last program.
+     */
+    private ChannelSchedule buildSchedule(String uid, String source, String tehranDate,
+                                          long fetchedAtMs, List<EpgProgram> programs) {
+        long expiresAt = 0L;
+        for (EpgProgram p : programs) {
+            if (p.endMs > expiresAt) expiresAt = p.endMs;
+        }
+        if (expiresAt <= 0L) {
+            expiresAt = ChannelSchedule.getNextTehranMidnightMs();
+        }
+        return new ChannelSchedule(uid, source, tehranDate, fetchedAtMs, expiresAt, programs);
+    }
+
     public void fetchChannelScheduleAsync(final ChannelItem channel, final String preferredSource,
                                           final boolean forceRefresh, final boolean allowFallback,
                                           final SingleListener listener) {
@@ -235,7 +262,6 @@ public class EpgManager {
         }
 
         String tehranDate = ChannelSchedule.getTodayTehranDate();
-        long expiresAt = ChannelSchedule.getNextTehranMidnightMs();
         long now = System.currentTimeMillis();
         Exception lastErr = null;
 
@@ -244,7 +270,7 @@ public class EpgManager {
                 try {
                     List<EpgProgram> list = iribClient.fetchChannelSchedule(channel.uid, tehranDate);
                     if (!list.isEmpty()) {
-                        ChannelSchedule sched = new ChannelSchedule(channel.uid, SOURCE_IRIB, tehranDate, now, expiresAt, list);
+                        ChannelSchedule sched = buildSchedule(channel.uid, SOURCE_IRIB, tehranDate, now, list);
                         saveSchedule(sched);
                         return sched;
                     }
@@ -262,7 +288,7 @@ public class EpgManager {
                 String json = sepehrApi.fetchChannelEpgJson(channel.id, tehranDate);
                 List<EpgProgram> list = SepehrApiClient.parseChannelEpg(json);
                 if (!list.isEmpty()) {
-                    ChannelSchedule sched = new ChannelSchedule(channel.uid, SOURCE_SEPEHR, tehranDate, now, expiresAt, list);
+                    ChannelSchedule sched = buildSchedule(channel.uid, SOURCE_SEPEHR, tehranDate, now, list);
                     saveSchedule(sched);
                     return sched;
                 }
@@ -276,7 +302,7 @@ public class EpgManager {
                     String json = sepehrApi.fetchChannelEpgJson(channel.id, tehranDate);
                     List<EpgProgram> list = SepehrApiClient.parseChannelEpg(json);
                     if (!list.isEmpty()) {
-                        ChannelSchedule sched = new ChannelSchedule(channel.uid, SOURCE_SEPEHR, tehranDate, now, expiresAt, list);
+                        ChannelSchedule sched = buildSchedule(channel.uid, SOURCE_SEPEHR, tehranDate, now, list);
                         saveSchedule(sched);
                         return sched;
                     }
@@ -288,7 +314,7 @@ public class EpgManager {
             if (allowFallback && IribConductorClient.isSupported(channel.uid)) {
                 List<EpgProgram> list = iribClient.fetchChannelSchedule(channel.uid, tehranDate);
                 if (!list.isEmpty()) {
-                    ChannelSchedule sched = new ChannelSchedule(channel.uid, SOURCE_IRIB, tehranDate, now, expiresAt, list);
+                    ChannelSchedule sched = buildSchedule(channel.uid, SOURCE_IRIB, tehranDate, now, list);
                     saveSchedule(sched);
                     return sched;
                 }

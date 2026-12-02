@@ -95,6 +95,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private static final String KEY_EPG_MIN_DURATION_MIN = "epg_min_duration_min"; // 0,5,10,15,30,60
     private static final String KEY_SHOW_NEXT_PROGRAM = "show_next_program";
     private static final String KEY_REMOTE_SIDE = "remote_bar_side"; // right | left
+    private static final String KEY_REMOTE_DOCK = "remote_bar_dock"; // RB | RT | LB | LT
 
     public static final String QUALITY_ADAPTIVE = "adaptive";
     public static final String QUALITY_HIGHEST = "highest";
@@ -102,6 +103,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
     private static final String STREAM_UA = "Mozilla/5.0 (Android 12; Mobile; rv:161.0) Gecko/161.0 Firefox/161.0";
     private static final long EPG_TICK_INTERVAL_MS = 5_000L;
+    private static final long IMAGE_EXPIRY_CHECK_INTERVAL_MS = 60_000L;
+    private long lastImageExpiryCheckMs = 0L;
 
     private SharedPreferences prefs;
     private IrManager irManager;
@@ -109,6 +112,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private ImageCacheManager imageCache;
     private FrameExtractor frameExtractor;
     private EpgManager epgManager;
+    private FollowedProgramManager followedPrograms;
     private final ExecutorService bgPool = Executors.newCachedThreadPool();
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
 
@@ -126,13 +130,19 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private int epgMinDurationMinutes = 0;
     private boolean showNextProgram = true;
     private boolean remoteDockedRight = true;
+    private boolean remoteDockedBottom = true;
+
+    // Followed-programs section inside the settings sheet (null while sheet is closed)
+    private LinearLayout containerFollowedAirings;
+    private LinearLayout containerFollowedRules;
+    private TextView txtFollowedAiringsEmpty;
+    private TextView txtFollowedRulesEmpty;
 
     // Header UI
     private ImageButton btnRefresh;
     private ImageButton btnCaptureFrames;
     private View btnHeaderSettings;
-    private TextView btnFetchAllEpg;
-    private TextView btnViewEpg;
+    private ImageButton btnFetchAllEpg;
     private TextView txtHeaderProgress;
     private ObjectAnimator refreshSpinAnimator;
 
@@ -171,6 +181,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private ViewPager2 remoteViewPager;
     private View dotPage1;
     private View dotPage2;
+    private View dotPage3;
+    private View dotPage4;
     private View irLedDot;
     private boolean isRemotePanelOpen = false;
     private boolean reopenPanelAfterDrag = false;
@@ -272,7 +284,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         epgSource = prefs.getString(KEY_EPG_SOURCE, EpgManager.SOURCE_IRIB);
         epgMinDurationMinutes = prefs.getInt(KEY_EPG_MIN_DURATION_MIN, 0);
         showNextProgram = prefs.getBoolean(KEY_SHOW_NEXT_PROGRAM, true);
-        remoteDockedRight = !"left".equals(prefs.getString(KEY_REMOTE_SIDE, "right"));
+        String savedDock = prefs.getString(KEY_REMOTE_DOCK, "RB");
+        remoteDockedRight = savedDock.length() == 0 || savedDock.charAt(0) == 'R';
+        remoteDockedBottom = savedDock.length() < 2 || savedDock.charAt(1) == 'B';
         loadSavedCodes();
 
         EpgReminderReceiver.ensureNotificationChannel(this);
@@ -284,6 +298,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         imageCache.setImageMode(frameSource);
         frameExtractor = new FrameExtractor(this, imageCache);
         epgManager = new EpgManager(this, sepehrApi);
+        followedPrograms = new FollowedProgramManager(this);
 
         bindViews();
         setupHeaderButtons();
@@ -319,8 +334,39 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     protected void onResume() {
         super.onResume();
         applyEpgToMainList(true);
+        scheduleFollowedReminders();
         mainHandler.removeCallbacks(epgTickRunnable);
         mainHandler.postDelayed(epgTickRunnable, EPG_TICK_INTERVAL_MS);
+        handleOpenChannelIntent(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        handleOpenChannelIntent(intent);
+    }
+
+    /** Opens the channel requested by a reminder notification tap. */
+    private void handleOpenChannelIntent(Intent intent) {
+        if (intent == null) return;
+        String uid = intent.getStringExtra(EpgReminderReceiver.EXTRA_OPEN_CHANNEL_UID);
+        if (uid == null || uid.isEmpty()) return;
+        intent.removeExtra(EpgReminderReceiver.EXTRA_OPEN_CHANNEL_UID);
+        int index = -1;
+        for (int i = 0; i < channels.size(); i++) {
+            if (uid.equals(channels.get(i).uid)) {
+                index = i;
+                break;
+            }
+        }
+        if (index < 0) return;
+        ChannelItem channel = channels.get(index);
+        RecyclerView rv = findViewById(R.id.channelsRecycler);
+        if (rv != null && channelAdapter != null) {
+            ((GridLayoutManager) rv.getLayoutManager()).scrollToPositionWithOffset(index, dp(8));
+        }
+        openEpgSheet(channel);
     }
 
     @Override
@@ -334,7 +380,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnCaptureFrames = findViewById(R.id.btnCaptureFrames);
         btnHeaderSettings = findViewById(R.id.btnHeaderSettings);
         btnFetchAllEpg = findViewById(R.id.btnFetchAllEpg);
-        btnViewEpg = findViewById(R.id.btnViewEpg);
         txtHeaderProgress = findViewById(R.id.txtHeaderProgress);
 
         stickyPlayerSlot = findViewById(R.id.stickyPlayerSlot);
@@ -357,6 +402,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         remoteViewPager = findViewById(R.id.remoteViewPager);
         dotPage1 = findViewById(R.id.dotPage1);
         dotPage2 = findViewById(R.id.dotPage2);
+        dotPage3 = findViewById(R.id.dotPage3);
+        dotPage4 = findViewById(R.id.dotPage4);
         irLedDot = findViewById(R.id.irLedDot);
 
         toastChip = findViewById(R.id.toastChip);
@@ -382,7 +429,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnCaptureFrames.setOnClickListener(v -> onCaptureFramesClicked());
         btnHeaderSettings.setOnClickListener(v -> openSettingsSheet());
         btnFetchAllEpg.setOnClickListener(v -> onFetchAllEpgClicked());
-        btnViewEpg.setOnClickListener(v -> onViewEpgClicked());
+        TooltipCompat.setTooltipText(btnFetchAllEpg, "دریافت جدول پخش همه شبکه‌ها");
 
         TooltipCompat.setTooltipText(btnRefresh, "به روز رسانی");
         TooltipCompat.setTooltipText(btnHeaderSettings, "تنظیمات");
@@ -526,6 +573,32 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         if (notifyAdapter && (changed || purged) && channelAdapter != null) {
             channelAdapter.notifyEpgUpdated();
         }
+        maybeExpireImages(purged);
+    }
+
+    /** Runs the image-cache expiry at most once a minute, driven by the EPG tick. */
+    private void maybeExpireImages(boolean schedulePurged) {
+        long now = System.currentTimeMillis();
+        if (!schedulePurged && now - lastImageExpiryCheckMs < IMAGE_EXPIRY_CHECK_INTERVAL_MS) {
+            return;
+        }
+        lastImageExpiryCheckMs = now;
+        if (imageCache == null) return;
+        java.util.Set<String> keep = new java.util.HashSet<>();
+        for (ChannelItem ch : channels) {
+            ChannelSchedule sched = epgManager.getValidSchedule(ch.uid);
+            if (sched == null) continue;
+            long lastEnd = sched.getLastProgramEndMs();
+            if (lastEnd > 0 && now > lastEnd) {
+                // Every program of that schedule has finished: the captured
+                // frame is out of date, drop it so it is re-fetched.
+                imageCache.expireChannelImages(ch.uid);
+            } else {
+                keep.add(ch.uid);
+            }
+        }
+        // No schedule at all -> images older than one hour are discarded.
+        imageCache.expireStaleImages(keep);
     }
 
     // ==================== DEDICATED SETTINGS BOTTOM SHEET ====================
@@ -558,6 +631,22 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         });
 
         view.findViewById(R.id.btnCloseSettingsSheet).setOnClickListener(v -> dialog.dismiss());
+
+        // ---- Followed programs section (today's air times + edit list) ----
+        containerFollowedAirings = view.findViewById(R.id.containerFollowedAirings);
+        containerFollowedRules = view.findViewById(R.id.containerFollowedRules);
+        txtFollowedAiringsEmpty = view.findViewById(R.id.txtFollowedAiringsEmpty);
+        txtFollowedRulesEmpty = view.findViewById(R.id.txtFollowedRulesEmpty);
+        view.findViewById(R.id.btnSettingsAddFollow).setOnClickListener(v ->
+                openFollowProgramDialog(null, null));
+        view.findViewById(R.id.btnSettingsBattery).setOnClickListener(v -> openBatteryOptimizationSettings());
+        refreshFollowedSections();
+        dialog.setOnDismissListener(d -> {
+            containerFollowedAirings = null;
+            containerFollowedRules = null;
+            txtFollowedAiringsEmpty = null;
+            txtFollowedRulesEmpty = null;
+        });
 
         TextView btnEditCodes = view.findViewById(R.id.btnSettingsEditCodes);
         TextView btnTvModel = view.findViewById(R.id.btnSettingsTvModel);
@@ -696,6 +785,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         ImageButton btnVolDown = findViewById(R.id.btnRemoteVolDown);
         ImageButton btnVolUp = findViewById(R.id.btnRemoteVolUp);
         ImageButton btnPower = findViewById(R.id.btnRemotePower);
+        ImageButton btnChUp = findViewById(R.id.btnRemoteChUp);
+        ImageButton btnChDown = findViewById(R.id.btnRemoteChDown);
 
         btnMenu.setOnClickListener(v -> toggleRemotePanel());
         btnVolDown.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_DOWN, true));
@@ -704,6 +795,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnVolDown.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_VOL_DOWN));
         btnVolUp.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_VOL_UP));
         btnPower.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_POWER));
+
+        btnChUp.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_CH_UP, true));
+        btnChDown.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_CH_DOWN, true));
+        btnChUp.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_CH_UP));
+        btnChDown.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_CH_DOWN));
 
         remoteBottomBar.setEdgeMarginPx(dp(12));
         remoteBottomBar.setDragListener(new CornerDraggableBar.DragListener() {
@@ -719,10 +815,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
 
             @Override
-            public void onSideSettled(boolean dockedRight) {
-                remoteDockedRight = dockedRight;
-                prefs.edit().putString(KEY_REMOTE_SIDE, dockedRight ? "right" : "left").apply();
-                applyRemoteBarSide(dockedRight);
+            public void onDockSettled(boolean dockedRight, boolean dockedBottom, boolean horizontal) {
+                applyRemoteBarDock(dockedRight, dockedBottom, horizontal);
                 if (reopenPanelAfterDrag && isRemotePanelOpen) {
                     reopenPanelAfterDrag = false;
                     remotePanelWrapper.setVisibility(View.VISIBLE);
@@ -732,47 +826,119 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
         });
 
-        applyRemoteBarSide(remoteDockedRight);
+        restoreRemoteBarDock();
 
-        // 2-page ViewPager2 for numpad + D-pad
+        // 4-page ViewPager2: numpad, D-Pad, extra IR keys, media/color keys
         remoteViewPager.setAdapter(new RemotePagerAdapter(irManager));
+        remoteViewPager.setOffscreenPageLimit(1);
         remoteViewPager.registerOnPageChangeCallback(new ViewPager2.OnPageChangeCallback() {
             @Override
             public void onPageSelected(int position) {
-                dotPage1.setAlpha(position == 0 ? 1f : 0.35f);
-                dotPage2.setAlpha(position == 1 ? 1f : 0.35f);
+                updateRemotePageDots(position);
             }
         });
+        updateRemotePageDots(0);
     }
 
-    private void applyRemoteBarSide(boolean dockedRight) {
-        int marginEdge = dp(12);
-        int marginBottom = dp(18);
-        int barWidth = dp(56);
-        int gap = dp(8);
-        int screenW = getResources().getDisplayMetrics().widthPixels;
-        int availPanelW = Math.max(dp(220), screenW - (marginEdge + barWidth + gap + marginEdge));
-        int panelWidth = Math.min(dp(290), availPanelW);
+    private void updateRemotePageDots(int position) {
+        View[] dots = {dotPage1, dotPage2, dotPage3, dotPage4};
+        for (int i = 0; i < dots.length; i++) {
+            if (dots[i] != null) {
+                dots[i].setAlpha(i == position ? 1f : 0.35f);
+            }
+        }
+    }
 
+    private void restoreRemoteBarDock() {
+        String dock = prefs.getString(KEY_REMOTE_DOCK, "RB");
+        boolean right = dock.length() > 0 && dock.charAt(0) == 'R';
+        boolean bottom = dock.length() < 2 || dock.charAt(1) == 'B';
+        applyRemoteBarDock(right, bottom, bottom);
+    }
+
+    /**
+     * Positions and orients the floating bar for the corner it was dropped in.
+     * Bottom corners switch the bar to a horizontal layout.
+     */
+    private void applyRemoteBarDock(boolean dockedRight, boolean dockedBottom, boolean horizontal) {
+        remoteDockedRight = dockedRight;
+        remoteDockedBottom = dockedBottom;
+        prefs.edit().putString(KEY_REMOTE_DOCK,
+                (dockedRight ? "R" : "L") + (dockedBottom ? "B" : "T")).apply();
+
+        int marginEdge = dp(12);
+        int barThickness = dp(56);
+        int gap = dp(8);
+        int bottomGap = dp(18);
+        int topGap = dp(28);
+        int screenW = getResources().getDisplayMetrics().widthPixels;
+        int screenH = getResources().getDisplayMetrics().heightPixels;
+
+        remoteBottomBar.setOrientation(horizontal ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         FrameLayout.LayoutParams barLp = (FrameLayout.LayoutParams) remoteBottomBar.getLayoutParams();
-        barLp.gravity = Gravity.BOTTOM | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
+        barLp.width = horizontal ? ViewGroup.LayoutParams.WRAP_CONTENT : barThickness;
+        barLp.height = horizontal ? barThickness : ViewGroup.LayoutParams.WRAP_CONTENT;
+        barLp.gravity = (dockedBottom ? Gravity.BOTTOM : Gravity.TOP)
+                | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
         barLp.leftMargin = marginEdge;
         barLp.rightMargin = marginEdge;
-        barLp.bottomMargin = marginBottom;
+        barLp.bottomMargin = bottomGap;
+        barLp.topMargin = topGap;
         remoteBottomBar.setLayoutParams(barLp);
 
+        // Child spacing follows the bar orientation.
+        for (int i = 0; i < remoteBottomBar.getChildCount(); i++) {
+            View child = remoteBottomBar.getChildAt(i);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+            if (horizontal) {
+                lp.leftMargin = dp(2);
+                lp.rightMargin = 0;
+                lp.topMargin = 0;
+                lp.bottomMargin = 0;
+            } else {
+                lp.leftMargin = 0;
+                lp.rightMargin = 0;
+                lp.topMargin = dp(2);
+                lp.bottomMargin = 0;
+            }
+            child.setLayoutParams(lp);
+        }
+        View dragHandle = findViewById(R.id.barDragHandle);
+        if (dragHandle != null) {
+            dragHandle.setVisibility(horizontal ? View.GONE : View.VISIBLE);
+        }
+
+        // Expanded panel is placed beside (or above) the bar without leaving the screen.
+        int panelMaxWidth = Math.min(dp(290), Math.max(dp(220),
+                screenW - (2 * marginEdge + barThickness + gap)));
         FrameLayout.LayoutParams panelLp = (FrameLayout.LayoutParams) remotePanelWrapper.getLayoutParams();
-        panelLp.width = panelWidth;
-        panelLp.gravity = Gravity.BOTTOM | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
-        panelLp.bottomMargin = marginBottom;
-        if (dockedRight) {
-            panelLp.rightMargin = marginEdge + barWidth + gap;
-            panelLp.leftMargin = marginEdge;
+        panelLp.width = panelMaxWidth;
+        panelLp.gravity = (dockedBottom ? Gravity.BOTTOM : Gravity.TOP)
+                | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
+        panelLp.leftMargin = marginEdge;
+        panelLp.rightMargin = marginEdge;
+        if (horizontal) {
+            // Bar spans the bottom edge: keep the panel above it.
+            panelLp.bottomMargin = bottomGap + barThickness + gap;
+            panelLp.topMargin = topGap;
         } else {
-            panelLp.leftMargin = marginEdge + barWidth + gap;
-            panelLp.rightMargin = marginEdge;
+            panelLp.bottomMargin = bottomGap;
+            panelLp.topMargin = topGap;
+            if (dockedRight) {
+                panelLp.rightMargin = marginEdge + barThickness + gap;
+            } else {
+                panelLp.leftMargin = marginEdge + barThickness + gap;
+            }
         }
         remotePanelWrapper.setLayoutParams(panelLp);
+
+        // Keep the panel inside the viewport height as well.
+        int maxPanelHeight = Math.max(dp(200), screenH - panelLp.topMargin - panelLp.bottomMargin - dp(40));
+        if (remotePanelWrapper.getHeight() > maxPanelHeight) {
+            ViewGroup.LayoutParams lp = remotePanelWrapper.getLayoutParams();
+            lp.height = maxPanelHeight;
+            remotePanelWrapper.setLayoutParams(lp);
+        }
     }
 
     private int dp(int value) {
@@ -782,7 +948,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private void toggleRemotePanel() {
         isRemotePanelOpen = !isRemotePanelOpen;
         if (isRemotePanelOpen) {
-            applyRemoteBarSide(remoteDockedRight);
+            applyRemoteBarDock(remoteDockedRight, remoteDockedBottom, remoteDockedBottom);
             remotePanelWrapper.setVisibility(View.VISIBLE);
             remotePanelWrapper.setAlpha(0f);
             remotePanelWrapper.setTranslationY(24f);
@@ -796,7 +962,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        remoteBottomBar.post(() -> applyRemoteBarSide(remoteDockedRight));
+        remoteBottomBar.post(() -> applyRemoteBarDock(remoteDockedRight, remoteDockedBottom, remoteDockedBottom));
     }
 
     private void setupChannelsGrid() {
@@ -1445,21 +1611,13 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                     if (channelAdapter != null) channelAdapter.notifyEpgUpdated();
                     syncHeaderState();
                     if (succeeded > 0) {
-                        showToast("جدول پخش " + succeeded + " از " + total + " شبکه دریافت شد (اعتبار تا ۲۴:۰۰)", true);
+                        showToast("جدول پخش " + succeeded + " از " + total + " شبکه دریافت شد", true);
                     } else {
                         showToast("دریافت جدول پخش شبکه‌ها ناموفق بود", false);
                     }
                 });
             }
         });
-    }
-
-    private void onViewEpgClicked() {
-        if (channels.isEmpty()) return;
-        ChannelItem target = (currentChannelIndex >= 0 && currentChannelIndex < channels.size())
-                ? channels.get(currentChannelIndex)
-                : channels.get(0);
-        openEpgSheet(target);
     }
 
     @Override
@@ -1616,10 +1774,14 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         View emptyView = view.findViewById(R.id.epgEmptyView);
         TextView txtEmptyMsg = view.findViewById(R.id.txtEpgEmptyMsg);
         TextView btnRetry = view.findViewById(R.id.btnEpgRetry);
+        EditText editSearch = view.findViewById(R.id.editEpgSearch);
+        ImageButton btnSearchClear = view.findViewById(R.id.btnEpgSearchClear);
 
         final ChannelItem[] activeChannel = {initialChannel != null ? initialChannel : channels.get(0)};
         final String[] desiredSource = {epgSource};
         final int[] loadGeneration = {0};
+        final ChannelSchedule[] shownSchedule = {null};
+        final String[] searchQuery = {""};
 
         rvPrograms.setLayoutManager(new LinearLayoutManager(this));
         rvPrograms.setNestedScrollingEnabled(true);
@@ -1627,6 +1789,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         programAdapterHolder[0] = new EpgProgramAdapter(resolveTvFocusEnabled(), (program, pos) ->
                 handleToggleProgramReminder(activeChannel[0], program,
                         () -> programAdapterHolder[0].notifyItemChanged(pos)));
+        programAdapterHolder[0].setFollowListener((program, pos) ->
+                openFollowProgramDialog(activeChannel[0], program));
         rvPrograms.setAdapter(programAdapterHolder[0]);
 
         final Runnable updateFilterChips = () -> {
@@ -1663,27 +1827,36 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             @Override
             public void show(ChannelSchedule sched) {
                 if (sched == null || sched.programs.isEmpty()) {
+                    shownSchedule[0] = null;
                     rvPrograms.setVisibility(View.GONE);
                     loadingView.setVisibility(View.GONE);
                     emptyView.setVisibility(View.VISIBLE);
                     return;
                 }
-                List<EpgProgram> filtered = sched.getFilteredPrograms(epgMinDurationMinutes);
+                shownSchedule[0] = sched;
+                List<EpgProgram> filtered = filterProgramsForDisplay(sched, searchQuery[0]);
                 long now = System.currentTimeMillis();
                 int scrollTo = programAdapterHolder[0].setPrograms(
                         activeChannel[0].uid, filtered, now, epgMinDurationMinutes);
 
                 String srcText = EpgManager.SOURCE_IRIB.equals(sched.source) ? "پایگاه صداوسیما" : "سپهر";
                 int hiddenCount = sched.programs.size() - filtered.size();
-                String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " کوتاه پنهان") : "";
-                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا ۲۴:۰۰" + filterNote);
+                String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " پنهان") : "";
+                long lastEnd = sched.getLastProgramEndMs();
+                String validUntil = lastEnd > 0 ? EpgProgram.formatTimeHHmm(lastEnd) : "—";
+                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + filterNote);
                 updateSourceButtons.run();
 
                 loadingView.setVisibility(View.GONE);
+                boolean searching = searchQuery[0] != null && !searchQuery[0].trim().isEmpty();
                 if (filtered.isEmpty()) {
                     rvPrograms.setVisibility(View.GONE);
                     emptyView.setVisibility(View.VISIBLE);
-                    txtEmptyMsg.setText("با فیلتر فعلی (" + epgMinDurationMinutes + "+ دقیقه) برنامه‌ای در این بازه نیست");
+                    if (searching) {
+                        txtEmptyMsg.setText("برنامه‌ای با «" + searchQuery[0].trim() + "» پیدا نشد");
+                    } else {
+                        txtEmptyMsg.setText("با فیلتر فعلی (" + epgMinDurationMinutes + "+ دقیقه) برنامه‌ای در این بازه نیست");
+                    }
                 } else {
                     emptyView.setVisibility(View.GONE);
                     rvPrograms.setVisibility(View.VISIBLE);
@@ -1771,25 +1944,19 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             rvChips.post(() -> rvChips.scrollToPosition(initChipIdx));
         }
 
+        // Source buttons only switch the preferred source: a fresh cached schedule
+        // is reused as-is (tghe same broadcast schedule), no refetch on every tap.
         btnSourceIrib.setOnClickListener(v -> {
             if (!IribConductorClient.isSupported(activeChannel[0].uid)) {
                 showToast("این شبکه در پایگاه صداوسیما موجود نیست (جدول از سپهر دریافت می‌شود)", false);
                 return;
             }
             desiredSource[0] = EpgManager.SOURCE_IRIB;
-            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
-            if (cur == null || !EpgManager.SOURCE_IRIB.equals(cur.source)) {
-                forceNextLoad[0] = true;
-            }
             renderCachedOrFetch[0].run();
         });
 
         btnSourceSepehr.setOnClickListener(v -> {
             desiredSource[0] = EpgManager.SOURCE_SEPEHR;
-            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
-            if (cur == null || !EpgManager.SOURCE_SEPEHR.equals(cur.source)) {
-                forceNextLoad[0] = true;
-            }
             renderCachedOrFetch[0].run();
         });
 
@@ -1826,10 +1993,371 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         chipDur30.setOnClickListener(filterClick);
         chipDur60.setOnClickListener(filterClick);
 
+        editSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s1, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s1, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable editable) {
+                searchQuery[0] = editable != null ? editable.toString() : "";
+                boolean hasQuery = !searchQuery[0].trim().isEmpty();
+                btnSearchClear.setVisibility(hasQuery ? View.VISIBLE : View.GONE);
+                if (shownSchedule[0] != null) {
+                    displaySchedule.show(shownSchedule[0]);
+                }
+            }
+        });
+
+        btnSearchClear.setOnClickListener(v -> editSearch.setText(""));
+
         renderCachedOrFetch[0].run();
         dialog.show();
         if (resolveTvFocusEnabled()) {
             rvChips.post(rvChips::requestFocus);
+        }
+    }
+
+    /** Filters the schedule by the duration chips and the in-sheet search query. */
+    private List<EpgProgram> filterProgramsForDisplay(ChannelSchedule sched, String query) {
+        List<EpgProgram> filtered = sched.getFilteredPrograms(epgMinDurationMinutes);
+        String trimmed = query != null ? query.trim() : "";
+        if (trimmed.isEmpty()) return filtered;
+        String needle = FollowedProgram.stripToLettersAndDigits(trimmed);
+        if (needle.isEmpty()) return filtered;
+        List<EpgProgram> out = new ArrayList<>();
+        for (EpgProgram program : filtered) {
+            if (FollowedProgram.stripToLettersAndDigits(program.title).contains(needle)) {
+                out.add(program);
+            }
+        }
+        return out;
+    }
+
+    private ChannelItem findChannelByUid(String uid) {
+        if (uid == null) return null;
+        for (ChannelItem ch : channels) {
+            if (uid.equals(ch.uid)) return ch;
+        }
+        return null;
+    }
+
+    /**
+     * Opens the «دنبال کردن برنامه» editor pre-filled from the tapped EPG row.
+     */
+    private void openFollowProgramDialog(ChannelItem channel, EpgProgram program) {
+        FollowedProgram rule = new FollowedProgram();
+        if (channel != null) {
+            rule.channelUid = channel.uid;
+            rule.channelName = channel.name;
+        }
+        if (program != null) {
+            rule.name = program.title;
+            rule.regex = FollowedProgram.buildDefaultRegex(program.title);
+            // Days default to every day; the broadcast time stays optional.
+            rule.daysMask = 0x7F;
+            rule.startMinutes = -1;
+            rule.endMinutes = -1;
+        } else if (rule.channelName.isEmpty() && !channels.isEmpty()) {
+            rule.channelName = channels.get(0).name;
+            rule.channelUid = channels.get(0).uid;
+        }
+        showFollowRuleEditor(rule);
+    }
+
+    private void showFollowRuleEditor(final FollowedProgram rule) {
+        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        View view = LayoutInflater.from(this).inflate(R.layout.dialog_follow_program, null);
+        configureDialogFocus(view);
+        dialog.setContentView(view);
+
+        dialog.setOnShowListener(d -> {
+            FrameLayout bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+                behavior.setDraggable(false);
+            }
+        });
+
+        final TextView btnChannel = view.findViewById(R.id.btnFollowChannel);
+        final EditText editName = view.findViewById(R.id.editFollowName);
+        final EditText editStart = view.findViewById(R.id.editFollowStart);
+        final EditText editEnd = view.findViewById(R.id.editFollowEnd);
+        final EditText editRegex = view.findViewById(R.id.editFollowRegex);
+        final TextView txtError = view.findViewById(R.id.txtFollowRegexError);
+        final TextView txtPreview = view.findViewById(R.id.txtFollowPreview);
+        TextView btnResetRegex = view.findViewById(R.id.btnFollowResetRegex);
+        TextView btnCancel = view.findViewById(R.id.btnFollowCancel);
+        TextView btnSave = view.findViewById(R.id.btnFollowSave);
+
+        final TextView[] dayChips = {
+                view.findViewById(R.id.followDay0), view.findViewById(R.id.followDay1),
+                view.findViewById(R.id.followDay2), view.findViewById(R.id.followDay3),
+                view.findViewById(R.id.followDay4), view.findViewById(R.id.followDay5),
+                view.findViewById(R.id.followDay6)
+        };
+
+        final String[] selectedUid = {rule.channelUid != null ? rule.channelUid : ""};
+        final String[] selectedName = {rule.channelName != null ? rule.channelName : ""};
+
+        editName.setText(rule.name);
+        editRegex.setText(rule.regex);
+        if (rule.startMinutes >= 0) editStart.setText(FollowedProgram.formatMinutes(rule.startMinutes));
+        if (rule.endMinutes >= 0) editEnd.setText(FollowedProgram.formatMinutes(rule.endMinutes));
+
+        final Runnable updateChannelLabel = () -> btnChannel.setText(
+                selectedUid[0] == null || selectedUid[0].isEmpty()
+                        ? "همه شبکه‌ها"
+                        : (selectedName[0] != null && !selectedName[0].isEmpty() ? selectedName[0] : "شبکه انتخابی"));
+
+        final Runnable updateDays = () -> {
+            for (int i = 0; i < dayChips.length; i++) {
+                if (dayChips[i] == null) continue;
+                boolean selected = rule.isDaySelected(i);
+                dayChips[i].setBackgroundResource(selected ? R.drawable.bg_chip_selected : R.drawable.bg_chip_default);
+                dayChips[i].setTextColor(selected ? 0xFFFFFFFF : 0xFF1F2937);
+            }
+        };
+
+        final Runnable refreshPreview = () -> {
+            rule.name = editName.getText().toString().trim();
+            rule.regex = editRegex.getText().toString().trim();
+            rule.startMinutes = FollowedProgram.parseMinutes(editStart.getText().toString());
+            rule.endMinutes = FollowedProgram.parseMinutes(editEnd.getText().toString());
+            rule.channelUid = selectedUid[0] != null ? selectedUid[0] : "";
+            rule.channelName = selectedName[0] != null ? selectedName[0] : "";
+
+            String error = rule.validateRegex();
+            if (error != null) {
+                txtError.setText(error);
+                txtError.setVisibility(View.VISIBLE);
+                txtPreview.setText("نتیجه تطبیق: عبارت منظم نامعتبر است");
+                return;
+            }
+            txtError.setVisibility(View.GONE);
+
+            // Live match preview against today's cached schedules.
+            int titleMatches = 0;
+            StringBuilder sb = new StringBuilder("نتیجه تطبیق امروز: ");
+            List<String> lines = new ArrayList<>();
+            for (ChannelItem channel : channels) {
+                if (!rule.matchesAllChannels() && !channel.uid.equals(rule.channelUid)) continue;
+                ChannelSchedule sched = epgManager.getValidSchedule(channel.uid);
+                if (sched == null) continue;
+                for (EpgProgram program : sched.programs) {
+                    if (rule.matchesTitle(program.title)) {
+                        titleMatches++;
+                        if (lines.size() < 4) {
+                            lines.add("• " + program.getStartTimeFormatted() + " — " + channel.name
+                                    + ": " + program.title);
+                        }
+                    }
+                }
+            }
+            if (titleMatches == 0) {
+                sb.append("برنامه‌ای با این نام پیدا نشد");
+            } else {
+                sb.append(titleMatches).append(" برنامه").append(
+                        rule.startMinutes >= 0 ? " (فیلتر ساعت «" + rule.describeTime() + "» اعمال می‌شود)" : "");
+                for (String line : lines) {
+                    sb.append("\n").append(line);
+                }
+                if (titleMatches > lines.size()) {
+                    sb.append("\n…");
+                }
+            }
+            txtPreview.setText(sb.toString());
+        };
+
+        updateChannelLabel.run();
+        updateDays.run();
+
+        btnChannel.setOnClickListener(v -> {
+            final List<String> names = new ArrayList<>();
+            names.add("همه شبکه‌ها");
+            for (ChannelItem ch : channels) names.add(ch.name);
+            new androidx.appcompat.app.AlertDialog.Builder(this)
+                    .setTitle("انتخاب شبکه")
+                    .setItems(names.toArray(new String[0]), (d, which) -> {
+                        if (which == 0) {
+                            selectedUid[0] = "";
+                            selectedName[0] = "";
+                        } else {
+                            ChannelItem ch = channels.get(which - 1);
+                            selectedUid[0] = ch.uid;
+                            selectedName[0] = ch.name;
+                        }
+                        updateChannelLabel.run();
+                        refreshPreview.run();
+                    })
+                    .show();
+        });
+
+        for (int i = 0; i < dayChips.length; i++) {
+            final int dayIndex = i;
+            if (dayChips[i] == null) continue;
+            dayChips[i].setOnClickListener(v -> {
+                rule.setDaySelected(dayIndex, !rule.isDaySelected(dayIndex));
+                updateDays.run();
+                refreshPreview.run();
+            });
+        }
+
+        TextWatcher watcher = new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s1, int start, int count, int after) {
+            }
+
+            @Override
+            public void onTextChanged(CharSequence s1, int start, int before, int count) {
+            }
+
+            @Override
+            public void afterTextChanged(Editable editable) {
+                refreshPreview.run();
+            }
+        };
+        editName.addTextChangedListener(watcher);
+        editRegex.addTextChangedListener(watcher);
+        editStart.addTextChangedListener(watcher);
+        editEnd.addTextChangedListener(watcher);
+
+        btnResetRegex.setOnClickListener(v -> {
+            editRegex.setText(FollowedProgram.buildDefaultRegex(editName.getText().toString()));
+            refreshPreview.run();
+        });
+
+        btnCancel.setOnClickListener(v -> dialog.dismiss());
+
+        btnSave.setOnClickListener(v -> {
+            rule.name = editName.getText().toString().trim();
+            rule.regex = editRegex.getText().toString().trim();
+            rule.startMinutes = FollowedProgram.parseMinutes(editStart.getText().toString());
+            rule.endMinutes = FollowedProgram.parseMinutes(editEnd.getText().toString());
+            rule.channelUid = selectedUid[0] != null ? selectedUid[0] : "";
+            rule.channelName = selectedName[0] != null ? selectedName[0] : "";
+
+            if (rule.name.isEmpty()) {
+                rule.name = rule.regex.isEmpty() ? "برنامه دنبال‌شده" : rule.regex;
+            }
+            String error = rule.validateRegex();
+            if (error != null) {
+                txtError.setText(error);
+                txtError.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (!editStart.getText().toString().trim().isEmpty() && rule.startMinutes < 0) {
+                txtError.setText("ساعت شروع نامعتبر است (مثال: 16:50)");
+                txtError.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (!editEnd.getText().toString().trim().isEmpty() && rule.endMinutes < 0) {
+                txtError.setText("ساعت پایان نامعتبر است (مثال: 17:30)");
+                txtError.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (rule.daysMask == 0) {
+                showToast("حداقل یک روز پخش را انتخاب کنید", false);
+                return;
+            }
+            if (rule.regex.isEmpty() && rule.name.isEmpty()) {
+                showToast("نام برنامه یا عبارت منظم لازم است", false);
+                return;
+            }
+            followedPrograms.upsert(rule);
+            scheduleFollowedReminders();
+            refreshFollowedSections();
+            showToast("«" + rule.name + "» دنبال می‌شود", true);
+            dialog.dismiss();
+        });
+
+        refreshPreview.run();
+        dialog.show();
+    }
+
+    /** Schedules «خبرم کن» alarms for today's upcoming followed-program airings. */
+    private void scheduleFollowedReminders() {
+        if (followedPrograms == null || epgManager == null) return;
+        long now = System.currentTimeMillis();
+        for (FollowedProgramManager.Airing airing
+                : followedPrograms.getUpcomingAirings(channels, epgManager, now)) {
+            if (airing.program.startMs <= now) continue;
+            EpgReminderManager.scheduleReminder(this, airing.channel.uid, airing.channel.name,
+                    airing.program.title, airing.program.startMs);
+        }
+    }
+
+    /** Rebuilds today's airings + rule list inside the open settings sheet. */
+    private void refreshFollowedSections() {
+        if (containerFollowedAirings == null || containerFollowedRules == null) return;
+        containerFollowedAirings.removeAllViews();
+        containerFollowedRules.removeAllViews();
+
+        List<FollowedProgramManager.Airing> airings = followedPrograms.getTodayAirings(channels, epgManager);
+        long now = System.currentTimeMillis();
+        for (FollowedProgramManager.Airing airing : airings) {
+            View row = LayoutInflater.from(this)
+                    .inflate(R.layout.item_follow_airing, containerFollowedAirings, false);
+            TextView time = row.findViewById(R.id.txtFollowAiringTime);
+            TextView channel = row.findViewById(R.id.txtFollowAiringChannel);
+            TextView title = row.findViewById(R.id.txtFollowAiringTitle);
+            time.setText(airing.program.getStartTimeFormatted() + "-" + airing.program.getEndTimeFormatted());
+            channel.setText(airing.channel != null ? airing.channel.name : "");
+            title.setText(airing.program.title);
+            boolean live = airing.program.isActiveAt(now);
+            boolean past = airing.program.endMs <= now;
+            row.setAlpha(past ? 0.55f : 1f);
+            if (live) {
+                row.setBackgroundResource(R.drawable.bg_model_selected);
+                title.setTextColor(0xFFFFFFFF);
+                time.setTextColor(0xFFFFFFFF);
+                channel.setTextColor(0xFFFFFFFF);
+            }
+            containerFollowedAirings.addView(row);
+        }
+        txtFollowedAiringsEmpty.setVisibility(airings.isEmpty() ? View.VISIBLE : View.GONE);
+
+        List<FollowedProgram> rules = followedPrograms.load();
+        for (FollowedProgram rule : rules) {
+            View row = LayoutInflater.from(this)
+                    .inflate(R.layout.item_follow_rule, containerFollowedRules, false);
+            TextView name = row.findViewById(R.id.txtFollowRuleName);
+            TextView details = row.findViewById(R.id.txtFollowRuleDetails);
+            TextView btnEdit = row.findViewById(R.id.btnFollowRuleEdit);
+            TextView btnDelete = row.findViewById(R.id.btnFollowRuleDelete);
+            name.setText(rule.name);
+            String channelLabel = rule.matchesAllChannels()
+                    ? "همه شبکه‌ها"
+                    : (rule.channelName != null && !rule.channelName.isEmpty() ? rule.channelName : "شبکه");
+            details.setText(channelLabel + " • " + rule.describeDays() + " • " + rule.describeTime());
+            btnEdit.setOnClickListener(v -> showFollowRuleEditor(followedPrograms.findById(rule.id) != null
+                    ? followedPrograms.findById(rule.id)
+                    : rule));
+            btnDelete.setOnClickListener(v -> {
+                followedPrograms.remove(rule.id);
+                refreshFollowedSections();
+                showToast("برنامه از دنبال‌شده‌ها حذف شد", true);
+            });
+            containerFollowedRules.addView(row);
+        }
+        txtFollowedRulesEmpty.setVisibility(rules.isEmpty() ? View.VISIBLE : View.GONE);
+    }
+
+    /** Opens the system battery-optimization list so reminders are not delayed. */
+    private void openBatteryOptimizationSettings() {
+        try {
+            Intent intent = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);
+            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+            startActivity(intent);
+            showToast("این برنامه را در فهرست «بدون محدودیت» قرار دهید", true);
+        } catch (Exception e) {
+            showToast("تنظیمات باتری در این دستگاه باز نشد", false);
         }
     }
 
@@ -2239,15 +2767,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
         btnCaptureFrames.setAlpha(isCapturingFrames ? 0.65f : 1f);
 
-        if (epgBatchProgressText != null) {
-            btnFetchAllEpg.setText(epgBatchProgressText);
-        } else {
-            int loadedCount = epgManager != null ? epgManager.getValidScheduleCount(channels) : 0;
-            if (loadedCount > 0 && !channels.isEmpty()) {
-                btnFetchAllEpg.setText("دریافت جدول پخش همه (" + loadedCount + "/" + channels.size() + ")");
-            } else {
-                btnFetchAllEpg.setText("دریافت جدول پخش همه شبکه‌ها");
-            }
+        if (btnFetchAllEpg != null) {
+            btnFetchAllEpg.setAlpha(epgBatchProgressText != null ? 0.6f : 1f);
+            TooltipCompat.setTooltipText(btnFetchAllEpg, epgBatchProgressText != null
+                    ? epgBatchProgressText
+                    : "دریافت جدول پخش همه شبکه‌ها");
         }
 
         if (frameProgressText != null) {

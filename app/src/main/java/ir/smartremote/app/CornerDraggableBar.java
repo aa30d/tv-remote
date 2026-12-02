@@ -12,14 +12,15 @@ import android.widget.LinearLayout;
 import androidx.annotation.Nullable;
 
 /**
- * Vertical corner remote bar that supports horizontal push/drag gestures
- * to snap between the bottom-left and bottom-right corners of the screen.
+ * Floating remote bar (FAB-style, semi-transparent) that can be dragged
+ * horizontally and vertically and always snaps to the nearest screen corner.
+ * When docked to a bottom corner the bar becomes horizontal; otherwise vertical.
  */
 public class CornerDraggableBar extends LinearLayout {
 
     public interface DragListener {
         void onDragStarted();
-        void onSideSettled(boolean dockedRight);
+        void onDockSettled(boolean dockedRight, boolean dockedBottom, boolean horizontal);
     }
 
     private final int touchSlop;
@@ -31,6 +32,7 @@ public class CornerDraggableBar extends LinearLayout {
     private float downRawX;
     private float downRawY;
     private float startTranslationX;
+    private float startTranslationY;
     private boolean isDragging = false;
     private boolean touchDownHandled = false;
 
@@ -67,6 +69,7 @@ public class CornerDraggableBar extends LinearLayout {
                 downRawX = ev.getRawX();
                 downRawY = ev.getRawY();
                 startTranslationX = getTranslationX();
+                startTranslationY = getTranslationY();
                 isDragging = false;
                 touchDownHandled = true;
                 resetVelocityTracker(ev);
@@ -77,7 +80,7 @@ public class CornerDraggableBar extends LinearLayout {
                 trackVelocity(ev);
                 float dx = ev.getRawX() - downRawX;
                 float dy = ev.getRawY() - downRawY;
-                if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+                if (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop) {
                     beginDrag();
                     return true;
                 }
@@ -101,6 +104,7 @@ public class CornerDraggableBar extends LinearLayout {
                 downRawX = ev.getRawX();
                 downRawY = ev.getRawY();
                 startTranslationX = getTranslationX();
+                startTranslationY = getTranslationY();
                 isDragging = false;
                 touchDownHandled = true;
                 resetVelocityTracker(ev);
@@ -112,13 +116,13 @@ public class CornerDraggableBar extends LinearLayout {
                 float dx = ev.getRawX() - downRawX;
                 float dy = ev.getRawY() - downRawY;
                 if (!isDragging) {
-                    if (Math.abs(dx) > touchSlop && Math.abs(dx) > Math.abs(dy) * 1.15f) {
+                    if (Math.abs(dx) > touchSlop || Math.abs(dy) > touchSlop) {
                         beginDrag();
                     } else {
                         return true;
                     }
                 }
-                updateDragPosition(dx);
+                updateDragPosition(dx, dy);
                 return true;
 
             case MotionEvent.ACTION_UP:
@@ -128,7 +132,7 @@ public class CornerDraggableBar extends LinearLayout {
                     trackVelocity(ev);
                     finishDrag();
                     isDragging = false;
-                } else if (Math.abs(getTranslationX()) > 0.5f) {
+                } else if (Math.abs(getTranslationX()) > 0.5f || Math.abs(getTranslationY()) > 0.5f) {
                     finishDrag();
                 }
                 recycleVelocityTracker();
@@ -147,12 +151,14 @@ public class CornerDraggableBar extends LinearLayout {
         }
     }
 
-    private void updateDragPosition(float dx) {
+    private void updateDragPosition(float dx, float dy) {
         if (!(getParent() instanceof View)) return;
         View parent = (View) getParent();
         int parentW = parent.getWidth();
+        int parentH = parent.getHeight();
         int myW = getWidth();
-        if (parentW <= 0 || myW <= 0) return;
+        int myH = getHeight();
+        if (parentW <= 0 || parentH <= 0 || myW <= 0 || myH <= 0) return;
 
         float minTx = edgeMarginPx - getLeft();
         float maxTx = (parentW - edgeMarginPx - myW) - getLeft();
@@ -161,32 +167,50 @@ public class CornerDraggableBar extends LinearLayout {
             minTx = maxTx;
             maxTx = tmp;
         }
-        float clamped = Math.max(minTx, Math.min(maxTx, startTranslationX + dx));
-        setTranslationX(clamped);
+        float minTy = edgeMarginPx - getTop();
+        float maxTy = (parentH - edgeMarginPx - myH) - getTop();
+        if (minTy > maxTy) {
+            float tmp = minTy;
+            minTy = maxTy;
+            maxTy = tmp;
+        }
+        float clampedX = Math.max(minTx, Math.min(maxTx, startTranslationX + dx));
+        float clampedY = Math.max(minTy, Math.min(maxTy, startTranslationY + dy));
+        setTranslationX(clampedX);
+        setTranslationY(clampedY);
     }
 
     private void finishDrag() {
         if (!(getParent() instanceof View)) {
             setTranslationX(0f);
+            setTranslationY(0f);
             return;
         }
         View parent = (View) getParent();
         int parentW = parent.getWidth();
+        int parentH = parent.getHeight();
         int myW = getWidth();
-        if (parentW <= 0 || myW <= 0) {
+        int myH = getHeight();
+        if (parentW <= 0 || parentH <= 0 || myW <= 0 || myH <= 0) {
             setTranslationX(0f);
+            setTranslationY(0f);
             return;
         }
 
         float vx = 0f;
+        float vy = 0f;
         if (velocityTracker != null) {
             velocityTracker.computeCurrentVelocity(1000);
             vx = velocityTracker.getXVelocity();
+            vy = velocityTracker.getYVelocity();
         }
 
         float minTx = edgeMarginPx - getLeft();
         float maxTx = (parentW - edgeMarginPx - myW) - getLeft();
+        float minTy = edgeMarginPx - getTop();
+        float maxTy = (parentH - edgeMarginPx - myH) - getTop();
         float currentCenterX = getLeft() + getTranslationX() + (myW / 2f);
+        float currentCenterY = getTop() + getTranslationY() + (myH / 2f);
 
         final boolean targetRight;
         if (Math.abs(vx) >= minFlingVelocity) {
@@ -194,16 +218,27 @@ public class CornerDraggableBar extends LinearLayout {
         } else {
             targetRight = currentCenterX >= (parentW / 2f);
         }
+        final boolean targetBottom;
+        if (Math.abs(vy) >= minFlingVelocity) {
+            targetBottom = vy > 0f;
+        } else {
+            targetBottom = currentCenterY >= (parentH / 2f);
+        }
 
         float targetTx = targetRight ? maxTx : minTx;
+        float targetTy = targetBottom ? maxTy : minTy;
+        boolean horizontal = targetBottom;
+
         animate()
                 .translationX(targetTx)
+                .translationY(targetTy)
                 .setDuration(200)
                 .setInterpolator(new DecelerateInterpolator())
                 .withEndAction(() -> {
                     setTranslationX(0f);
+                    setTranslationY(0f);
                     if (dragListener != null) {
-                        dragListener.onSideSettled(targetRight);
+                        dragListener.onDockSettled(targetRight, targetBottom, horizontal);
                     }
                 })
                 .start();

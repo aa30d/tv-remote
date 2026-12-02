@@ -146,18 +146,6 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
         holder.imgThumb.setAlpha(pendingUids.contains(ch.uid) ? 0.35f : 1f);
 
         // Thumbnail box is 16:9: height derived from the card width.
-        holder.thumbContainer.post(() -> {
-            int w = holder.thumbContainer.getWidth();
-            if (w > 0) {
-                ViewGroup.LayoutParams lp = holder.thumbContainer.getLayoutParams();
-                int h = Math.round(w * 9f / 16f);
-                if (lp.height != h) {
-                    lp.height = h;
-                    holder.thumbContainer.setLayoutParams(lp);
-                }
-            }
-        });
-
         imageCache.loadChannelThumbnail(ch, holder.imgThumb);
         imageCache.loadChannelLogo(ch, holder.imgLogo);
         bindEpgSection(holder, ch);

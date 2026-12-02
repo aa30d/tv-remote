@@ -24,12 +24,14 @@
             android:foreground="?attr/selectableItemBackground"
             android:orientation="vertical">
 
-            <!-- Image Area (16:9, height set in code from width) -->
-            <FrameLayout
+            <!-- Image Area (strict 16:9, measured by the view itself) -->
+            <ir.smartremote.app.AspectRatioBox
                 android:id="@+id/thumbContainer"
                 android:layout_width="match_parent"
-                android:layout_height="124dp"
-                android:background="#E5E7EB">
+                android:layout_height="wrap_content"
+                android:background="#E5E7EB"
+                app:arbHeightRatio="9"
+                app:arbWidthRatio="16">
 
                 <ImageView
                     android:id="@+id/imgChannelThumb"
@@ -52,7 +54,7 @@
                     android:textSize="10sp"
                     android:typeface="monospace"
                     android:visibility="gone" />
-            </FrameLayout>
+            </ir.smartremote.app.AspectRatioBox>
 
             <!-- Current Program Progress Bar (under thumbnail when channel has EPG) -->
             <ProgressBar
@@ -167,19 +169,12 @@
                 android:gravity="center"
                 android:orientation="horizontal">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="تلوبیون"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:layout_marginStart="4dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_play" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="پخش تلوبیون"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_telewebion" />
             </LinearLayout>
 
             <LinearLayout
@@ -193,19 +188,12 @@
                 android:gravity="center"
                 android:orientation="horizontal">
 
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:text="سپهر"
-                    android:textColor="@color/white"
-                    android:textSize="12sp" />
-
                 <ImageView
-                    android:layout_width="12dp"
-                    android:layout_height="12dp"
-                    android:layout_marginStart="4dp"
-                    android:contentDescription="@null"
-                    android:src="@drawable/ic_play" />
+                    android:layout_width="22dp"
+                    android:layout_height="22dp"
+                    android:contentDescription="پخش سپهر"
+                    android:scaleType="fitCenter"
+                    android:src="@drawable/ic_sepehr" />
             </LinearLayout>
 
             <ImageButton

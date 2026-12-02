@@ -22,7 +22,9 @@ public class EpgReminderReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         if (intent == null) return;
         String action = intent.getAction();
-        if (Intent.ACTION_BOOT_COMPLETED.equals(action)) {
+        if (Intent.ACTION_BOOT_COMPLETED.equals(action)
+                || Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)
+                || Intent.ACTION_LOCKED_BOOT_COMPLETED.equals(action)) {
             EpgReminderManager.rescheduleAllPending(context);
             return;
         }
@@ -64,8 +66,13 @@ public class EpgReminderReceiver extends BroadcastReceiver {
                 .setContentText(body)
                 .setStyle(new NotificationCompat.BigTextStyle().bigText(
                         "برنامه «" + title + "» هم‌اکنون در " + channelName + " شروع شد."))
-                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setPriority(NotificationCompat.PRIORITY_MAX)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)
+                .setVibrate(new long[]{0L, 400L, 200L, 400L})
+                .setLights(0xFF00B0F0, 1000, 1000)
                 .setAutoCancel(true)
                 .setContentIntent(contentPi);
 
@@ -92,6 +99,13 @@ public class EpgReminderReceiver extends BroadcastReceiver {
         );
         channel.setDescription("اعلان زمان شروع برنامه‌های انتخاب‌شده در جدول پخش");
         channel.enableVibration(true);
+        channel.setVibrationPattern(new long[]{0L, 400L, 200L, 400L});
+        android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+                .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .setUsage(android.media.AudioAttributes.USAGE_NOTIFICATION)
+                .build();
+        channel.setSound(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI, attrs);
+        channel.setLockscreenVisibility(NotificationCompat.VISIBILITY_PUBLIC);
         nm.createNotificationChannel(channel);
     }
 }

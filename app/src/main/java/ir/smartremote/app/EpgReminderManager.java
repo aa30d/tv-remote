@@ -118,6 +118,22 @@ public class EpgReminderManager {
         if (am == null) return;
 
         PendingIntent pi = buildBroadcastPendingIntent(context, key, uid, channelName, title, startMs, startTime);
+
+        // Exact alarms are the normal path: with SCHEDULE_EXACT_ALARM /
+        // USE_EXACT_ALARM declared, setExactAndAllowWhileIdle fires on time even
+        // during Doze with the screen off or the app killed.
+        // When the user revoked the exact-alarm permission we fall back to
+        // setAlarmClock, the only remaining guarantee of an on-time wake-up.
+        boolean canExact = Build.VERSION.SDK_INT < 31 || am.canScheduleExactAlarms();
+        if (!canExact) {
+            try {
+                PendingIntent showIntent = buildShowIntent(context, key, uid);
+                am.setAlarmClock(new AlarmManager.AlarmClock(startMs, showIntent), pi);
+                return;
+            } catch (SecurityException se) {
+                Log.w(TAG, "setAlarmClock unavailable, falling back to inexact alarm", se);
+            }
+        }
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 if (am.canScheduleExactAlarms()) {
@@ -138,6 +154,20 @@ public class EpgReminderManager {
                 am.set(AlarmManager.RTC_WAKEUP, startMs, pi);
             }
         }
+    }
+
+    private static PendingIntent buildShowIntent(Context context, String key, String uid) {
+        Intent intent = new Intent(context.getApplicationContext(), MainActivity.class);
+        intent.setFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TOP | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (uid != null && !uid.isEmpty()) {
+            intent.putExtra(EpgReminderReceiver.EXTRA_OPEN_CHANNEL_UID, uid);
+        }
+        int flags = PendingIntent.FLAG_UPDATE_CURRENT;
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+            flags |= PendingIntent.FLAG_IMMUTABLE;
+        }
+        int reqCode = (key != null ? key.hashCode() : 0) ^ 0x5A5A;
+        return PendingIntent.getActivity(context.getApplicationContext(), reqCode, intent, flags);
     }
 
     private static PendingIntent buildBroadcastPendingIntent(Context context, String key, String uid,

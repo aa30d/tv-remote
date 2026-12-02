@@ -22,10 +22,15 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         void onToggleNotify(EpgProgram program, int position);
     }
 
+    public interface FollowListener {
+        void onFollow(EpgProgram program, int position);
+    }
+
     private final List<EpgProgram> items = new ArrayList<>();
     private final Set<Integer> expandedPositions = new HashSet<>();
     private final boolean tvFocusEnabled;
     private final NotifyListener notifyListener;
+    private FollowListener followListener;
     private String channelUid = "";
     private int minDurationMinutes = 0;
     private int activeIndex = -1;
@@ -33,6 +38,10 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
     public EpgProgramAdapter(boolean tvFocusEnabled, NotifyListener notifyListener) {
         this.tvFocusEnabled = tvFocusEnabled;
         this.notifyListener = notifyListener;
+    }
+
+    public void setFollowListener(FollowListener followListener) {
+        this.followListener = followListener;
     }
 
     public void setMinDurationMinutes(int minDurationMinutes) {
@@ -103,6 +112,19 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
                 && p.durationSeconds >= minSec
                 && elapsed >= 0L
                 && elapsed < 60_000L;
+
+        if (followListener != null) {
+            h.btnFollow.setVisibility(View.VISIBLE);
+            h.btnFollow.setOnClickListener(v -> {
+                int adapterPos = h.getBindingAdapterPosition();
+                if (adapterPos != RecyclerView.NO_POSITION) {
+                    followListener.onFollow(p, adapterPos);
+                }
+            });
+        } else {
+            h.btnFollow.setVisibility(View.GONE);
+            h.btnFollow.setOnClickListener(null);
+        }
 
         h.txtTimeRange.setText(p.getStartTimeFormatted() + " - " + p.getEndTimeFormatted());
         h.txtDuration.setText(p.getDurationLabel());
@@ -177,6 +199,7 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         final TextView txtTimeRange;
         final TextView txtDuration;
         final TextView txtLiveBadge;
+        final View btnFollow;
         final View btnNotify;
         final ImageView imgNotifyIcon;
         final TextView txtNotifyLabel;
@@ -191,6 +214,7 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
             txtTimeRange = v.findViewById(R.id.txtEpgTimeRange);
             txtDuration = v.findViewById(R.id.txtEpgDuration);
             txtLiveBadge = v.findViewById(R.id.txtEpgLiveBadge);
+            btnFollow = v.findViewById(R.id.btnEpgFollow);
             btnNotify = v.findViewById(R.id.btnEpgNotify);
             imgNotifyIcon = v.findViewById(R.id.imgEpgNotifyIcon);
             txtNotifyLabel = v.findViewById(R.id.txtEpgNotifyLabel);
