@@ -613,6 +613,20 @@
             android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_ellipsis" />
+
+        <!-- Opens the followed-programs drawer (bookmark, under the menu key) -->
+        <ImageButton
+            android:id="@+id/btnRemoteFollowed"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dark_pill"
+            android:contentDescription="برنامه‌های دنبال‌شده"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus_oval"
+            android:padding="6dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_follow" />
     </ir.smartremote.app.CornerDraggableBar>
 
     <!-- Fullscreen Video Container -->

@@ -37,6 +37,21 @@
     </LinearLayout>
 
     <TextView
+        android:id="@+id/btnFollowRuleNotify"
+        android:layout_width="wrap_content"
+        android:layout_height="28dp"
+        android:layout_marginStart="6dp"
+        android:background="@drawable/bg_chip_default"
+        android:drawablePadding="4dp"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus"
+        android:gravity="center"
+        android:paddingHorizontal="9dp"
+        android:text="اطلاع‌رسانی"
+        android:textColor="@color/text_dark"
+        android:textSize="10.5sp" />
+
+    <TextView
         android:id="@+id/btnFollowRuleEdit"
         android:layout_width="wrap_content"
         android:layout_height="28dp"

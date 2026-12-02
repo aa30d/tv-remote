@@ -20,6 +20,13 @@ public class EpgReminderManager {
     private static final String TAG = "EpgReminderManager";
     private static final String PREFS_NAME = "epg_reminders_prefs";
     private static final String KEY_REMINDERS = "reminders_json";
+    private static final String KEY_LEAD_MIN = "notify_lead_minutes";
+    private static final String KEY_SOUND_URI = "notify_sound_uri";
+    private static final String KEY_TTS = "notify_tts";
+
+    /** Sound modes stored in prefs. */
+    public static final String SOUND_DEFAULT = "";
+    public static final String SOUND_SILENT = "silent";
 
     public static final String EXTRA_KEY = "reminder_key";
     public static final String EXTRA_UID = "channel_uid";
@@ -30,6 +37,47 @@ public class EpgReminderManager {
 
     public static String makeKey(String uid, long startMs) {
         return (uid != null ? uid : "") + "|" + startMs;
+    }
+
+    // ==================== Global notification preferences ====================
+
+    private static SharedPreferences prefs(Context context) {
+        return context.getApplicationContext().getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE);
+    }
+
+    /** How many minutes before the airing the reminder fires (0 = on time). */
+    public static int getLeadMinutes(Context context) {
+        return Math.max(0, prefs(context).getInt(KEY_LEAD_MIN, 0));
+    }
+
+    public static void setLeadMinutes(Context context, int minutes) {
+        prefs(context).edit().putInt(KEY_LEAD_MIN, Math.max(0, minutes)).apply();
+    }
+
+    /** {@link #SOUND_DEFAULT}, {@link #SOUND_SILENT} or a content:// / file:// uri. */
+    public static String getSoundUri(Context context) {
+        return prefs(context).getString(KEY_SOUND_URI, SOUND_DEFAULT);
+    }
+
+    public static void setSoundUri(Context context, String uri) {
+        prefs(context).edit().putString(KEY_SOUND_URI, uri != null ? uri : SOUND_DEFAULT).apply();
+    }
+
+    public static boolean isTtsEnabled(Context context) {
+        return prefs(context).getBoolean(KEY_TTS, false);
+    }
+
+    public static void setTtsEnabled(Context context, boolean enabled) {
+        prefs(context).edit().putBoolean(KEY_TTS, enabled).apply();
+    }
+
+    /** Alarm trigger time for a program that starts at {@code startMs}. */
+    public static long triggerAtMs(Context context, long startMs) {
+        long lead = getLeadMinutes(context) * 60_000L;
+        long trigger = startMs - lead;
+        long now = System.currentTimeMillis();
+        // Never fire in the past; if the lead time has already slipped by, notify soon.
+        return trigger > now ? trigger : now + 1500L;
     }
 
     public static boolean isScheduled(Context context, String uid, long startMs) {
@@ -117,6 +165,8 @@ public class EpgReminderManager {
         AlarmManager am = (AlarmManager) context.getSystemService(Context.ALARM_SERVICE);
         if (am == null) return;
 
+        // Fire "lead minutes" before the airing (global setting, default: on time).
+        final long triggerAt = triggerAtMs(context, startMs);
         PendingIntent pi = buildBroadcastPendingIntent(context, key, uid, channelName, title, startMs, startTime);
 
         // Exact alarms are the normal path: with SCHEDULE_EXACT_ALARM /
@@ -128,7 +178,7 @@ public class EpgReminderManager {
         if (!canExact) {
             try {
                 PendingIntent showIntent = buildShowIntent(context, key, uid);
-                am.setAlarmClock(new AlarmManager.AlarmClockInfo(startMs, showIntent), pi);
+                am.setAlarmClock(new AlarmManager.AlarmClockInfo(triggerAt, showIntent), pi);
                 return;
             } catch (SecurityException se) {
                 Log.w(TAG, "setAlarmClock unavailable, falling back to inexact alarm", se);
@@ -137,21 +187,21 @@ public class EpgReminderManager {
         try {
             if (Build.VERSION.SDK_INT >= 31) {
                 if (am.canScheduleExactAlarms()) {
-                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startMs, pi);
+                    am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                 } else {
-                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startMs, pi);
+                    am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startMs, pi);
+                am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             } else {
-                am.setExact(AlarmManager.RTC_WAKEUP, startMs, pi);
+                am.setExact(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
         } catch (SecurityException se) {
             Log.w(TAG, "Exact alarm fallback due to SecurityException", se);
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, startMs, pi);
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             } else {
-                am.set(AlarmManager.RTC_WAKEUP, startMs, pi);
+                am.set(AlarmManager.RTC_WAKEUP, triggerAt, pi);
             }
         }
     }

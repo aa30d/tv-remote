@@ -26,11 +26,18 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         void onFollow(EpgProgram program, int position);
     }
 
+    /** Tapped a program that already belongs to a followed rule: open that rule. */
+    public interface FollowedRuleListener {
+        void onOpenFollowedRule(FollowedProgram rule);
+    }
+
     private final List<EpgProgram> items = new ArrayList<>();
     private final Set<Integer> expandedPositions = new HashSet<>();
     private final boolean tvFocusEnabled;
     private final NotifyListener notifyListener;
     private FollowListener followListener;
+    private FollowedRuleListener followedRuleListener;
+    private List<FollowedProgram> followedRules = new ArrayList<>();
     private String channelUid = "";
     private int minDurationMinutes = 0;
     private int activeIndex = -1;
@@ -42,6 +49,24 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
 
     public void setFollowListener(FollowListener followListener) {
         this.followListener = followListener;
+    }
+
+    public void setFollowedRuleListener(FollowedRuleListener listener) {
+        this.followedRuleListener = listener;
+    }
+
+    /** Rules used to mark already-followed programs inside the schedule. */
+    public void setFollowedRules(List<FollowedProgram> rules) {
+        this.followedRules = rules != null ? rules : new ArrayList<>();
+    }
+
+    /** First rule of this channel matching the program, or null. */
+    private FollowedProgram findFollowedRule(EpgProgram program) {
+        if (followedRules == null || followedRules.isEmpty() || program == null) return null;
+        for (FollowedProgram rule : followedRules) {
+            if (rule != null && rule.matches(channelUid, program)) return rule;
+        }
+        return null;
     }
 
     public void setMinDurationMinutes(int minDurationMinutes) {
@@ -113,8 +138,26 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
                 && elapsed >= 0L
                 && elapsed < 60_000L;
 
-        if (followListener != null) {
+        // Already followed? Show the chip in its "followed" state and open the rule
+        // editor on tap instead of creating a duplicate rule.
+        final FollowedProgram followedRule = findFollowedRule(p);
+        if (followedRule != null) {
             h.btnFollow.setVisibility(View.VISIBLE);
+            h.btnFollow.setBackgroundResource(R.drawable.bg_btn_notify_active);
+            h.txtFollowLabel.setText("دنبال‌شده");
+            h.txtFollowLabel.setTextColor(0xFFFFFFFF);
+            h.imgFollowIcon.setImageResource(R.drawable.ic_follow);
+            h.imgFollowIcon.setColorFilter(0xFFFFFFFF);
+            h.btnFollow.setOnClickListener(v -> {
+                if (followedRuleListener != null) followedRuleListener.onOpenFollowedRule(followedRule);
+            });
+        } else if (followListener != null) {
+            h.btnFollow.setVisibility(View.VISIBLE);
+            h.btnFollow.setBackgroundResource(R.drawable.bg_chip_default);
+            h.txtFollowLabel.setText("دنبال کردن");
+            h.txtFollowLabel.setTextColor(0xFF1F2937);
+            h.imgFollowIcon.setImageResource(R.drawable.ic_follow);
+            h.imgFollowIcon.setColorFilter(0xFF374151);
             h.btnFollow.setOnClickListener(v -> {
                 int adapterPos = h.getBindingAdapterPosition();
                 if (adapterPos != RecyclerView.NO_POSITION) {
@@ -200,6 +243,8 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         final TextView txtDuration;
         final TextView txtLiveBadge;
         final View btnFollow;
+        final TextView txtFollowLabel;
+        final ImageView imgFollowIcon;
         final View btnNotify;
         final ImageView imgNotifyIcon;
         final TextView txtNotifyLabel;
@@ -215,6 +260,8 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
             txtDuration = v.findViewById(R.id.txtEpgDuration);
             txtLiveBadge = v.findViewById(R.id.txtEpgLiveBadge);
             btnFollow = v.findViewById(R.id.btnEpgFollow);
+            txtFollowLabel = v.findViewById(R.id.txtEpgFollowLabel);
+            imgFollowIcon = v.findViewById(R.id.imgEpgFollowIcon);
             btnNotify = v.findViewById(R.id.btnEpgNotify);
             imgNotifyIcon = v.findViewById(R.id.imgEpgNotifyIcon);
             txtNotifyLabel = v.findViewById(R.id.txtEpgNotifyLabel);

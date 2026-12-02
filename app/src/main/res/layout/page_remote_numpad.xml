@@ -24,7 +24,7 @@
         <TextView android:id="@+id/key3" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="3" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
         android:foreground="@drawable/fg_tv_focus" />
-        <ImageButton android:id="@+id/keyChUp" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="کانال بعد" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_chevron_up"
+        <ImageButton android:id="@+id/keyInfoPad" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="اطلاعات" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_info"
         android:focusable="true"
         android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>
@@ -45,7 +45,7 @@
         <TextView android:id="@+id/key6" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="6" android:textColor="@color/white" android:textSize="24sp"
         android:focusable="true"
         android:foreground="@drawable/fg_tv_focus" />
-        <ImageButton android:id="@+id/keyChDown" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="کانال قبل" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_chevron_down"
+        <ImageButton android:id="@+id/keyExitPad" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="خروج" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_exit"
         android:focusable="true"
         android:foreground="@drawable/fg_tv_focus" />
     </LinearLayout>

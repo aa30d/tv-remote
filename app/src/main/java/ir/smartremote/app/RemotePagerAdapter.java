@@ -11,11 +11,11 @@ import ir.smartremote.app.ir.IrManager;
 
 /**
  * Four-page ViewPager2 adapter for the floating remote control panel:
- * Page 0: Numeric keypad (1-9, 0, CH+, CH-, List, Back, Home, Settings)
+ * Page 0: Numeric keypad (1-9, 0, Info, Exit, List, Back, Home, Settings)
  * Page 1: Directional Pad (Up, Down, Left, Right, OK)
  * Page 2: Extra IR buttons restored from divested-mobile/irremote
  *         (Vol, Mute, Input/SRC, Info, Guide, Smart, Last, CC, Sleep, Disp,
- *          Fav, Clear, Exit, Help, Lang, Msg, Game, Power On/Off)
+ *          Fav, Clear, Back, Help, Lang, Msg, Game, Power On/Off)
  * Page 3: Media + color buttons (Play, Pause, Stop, Rec, Rwd, Ffwd,
  *         Prev, Next, Red, Green, Blue, Yellow, Menu, Home, List, Setting)
  */
@@ -69,8 +69,9 @@ public class RemotePagerAdapter extends RecyclerView.Adapter<RemotePagerAdapter.
             bindKey(root, R.id.key7, IrManager.ID_DIGIT_7, false);
             bindKey(root, R.id.key8, IrManager.ID_DIGIT_8, false);
             bindKey(root, R.id.key9, IrManager.ID_DIGIT_9, false);
-            bindKey(root, R.id.keyChUp, IrManager.ID_CH_UP, true);
-            bindKey(root, R.id.keyChDown, IrManager.ID_CH_DOWN, true);
+            // Channel swap was replaced by Info / Exit (page 3 keeps Exit's old slot as Back).
+            bindKey(root, R.id.keyInfoPad, IrManager.ID_INFO, false);
+            bindKey(root, R.id.keyExitPad, IrManager.ID_EXIT, false);
             bindKey(root, R.id.keyList, IrManager.ID_LIST, false);
             bindKey(root, R.id.keyBack, IrManager.ID_BACK, false);
             bindKey(root, R.id.keyHome, IrManager.ID_HOME, false);
@@ -95,7 +96,7 @@ public class RemotePagerAdapter extends RecyclerView.Adapter<RemotePagerAdapter.
             bindKey(root, R.id.keyDisp, IrManager.ID_DISP, false);
             bindKey(root, R.id.keyFav, IrManager.ID_FAV, false);
             bindKey(root, R.id.keyClear, IrManager.ID_CLEAR, false);
-            bindKey(root, R.id.keyExit, IrManager.ID_EXIT, false);
+            bindKey(root, R.id.keyBackExtra, IrManager.ID_BACK, false);
             bindKey(root, R.id.keyHelp, IrManager.ID_HELP, false);
             bindKey(root, R.id.keyLang, IrManager.ID_LANG, false);
             bindKey(root, R.id.keyMsg, IrManager.ID_MSG, false);

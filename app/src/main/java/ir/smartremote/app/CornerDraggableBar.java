@@ -7,7 +7,6 @@ import android.view.VelocityTracker;
 import android.view.View;
 import android.view.ViewConfiguration;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.LinearLayout;
 
 import androidx.annotation.Nullable;
@@ -322,21 +321,13 @@ public class CornerDraggableBar extends LinearLayout {
             targetTy = 0f;
         }
 
-        final int settledEdge = edge;
-        final boolean settledHorizontal = horizontal;
-        animating = true;
-        animate()
-                .translationX(targetTx)
-                .translationY(targetTy)
-                .setDuration(220)
-                .setInterpolator(new DecelerateInterpolator())
-                .withEndAction(() -> {
-                    animating = false;
-                    if (dragListener != null) {
-                        dragListener.onDragSettled(settledEdge, settledHorizontal);
-                    }
-                })
-                .start();
+        // Snap immediately on release: no post-drag glide animation.
+        setTranslationX(targetTx);
+        setTranslationY(targetTy);
+        animating = false;
+        if (dragListener != null) {
+            dragListener.onDragSettled(edge, horizontal);
+        }
     }
 
     private void updateEdgeFromTouch(float rawX, float rawY) {

@@ -277,6 +277,23 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 }
             });
 
+    /** Ringtone picker result for the reminder notification sound. */
+    private final ActivityResultLauncher<Intent> notifySoundLauncher =
+            registerForActivityResult(new ActivityResultContracts.StartActivityForResult(), result -> {
+                if (result.getResultCode() != Activity.RESULT_OK || result.getData() == null) return;
+                Uri picked = result.getData().getParcelableExtra(
+                        android.media.RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+                if (picked == null) {
+                    EpgReminderManager.setSoundUri(this, EpgReminderManager.SOUND_SILENT);
+                } else if (picked.equals(android.provider.Settings.System.DEFAULT_NOTIFICATION_URI)) {
+                    EpgReminderManager.setSoundUri(this, EpgReminderManager.SOUND_DEFAULT);
+                } else {
+                    EpgReminderManager.setSoundUri(this, picked.toString());
+                }
+                EpgReminderReceiver.ensureNotificationChannel(this);
+                showToast("صدای اعلان به‌روزرسانی شد", true);
+            });
+
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
@@ -687,11 +704,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         view.findViewById(R.id.btnCloseSettingsSheet).setOnClickListener(v -> dialog.dismiss());
 
-        // ---- Followed programs: management lives in its own sheet ----
-        view.findViewById(R.id.btnSettingsFollowedPrograms).setOnClickListener(v -> {
-            dialog.dismiss();
-            openFollowedProgramsSheet();
-        });
+        // ---- Followed programs are managed from the bookmark button on the floating bar ----
         view.findViewById(R.id.btnSettingsBattery).setOnClickListener(v -> openBatteryOptimizationSettings());
 
         TextView btnEditCodes = view.findViewById(R.id.btnSettingsEditCodes);
@@ -709,6 +722,13 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         TextView followDur2 = view.findViewById(R.id.chipFollowDur2);
         TextView followDur5 = view.findViewById(R.id.chipFollowDur5);
         TextView followDur10 = view.findViewById(R.id.chipFollowDur10);
+
+        TextView chipLead0 = view.findViewById(R.id.chipLead0);
+        TextView chipLead1 = view.findViewById(R.id.chipLead1);
+        TextView chipLead5 = view.findViewById(R.id.chipLead5);
+        TextView chipLead10 = view.findViewById(R.id.chipLead10);
+        TextView btnNotifySound = view.findViewById(R.id.btnSettingsNotifySound);
+        CheckBox chkNotifyTts = view.findViewById(R.id.chkSettingsNotifyTts);
 
         TextView chip0 = view.findViewById(R.id.chipSettingsDur0);
         TextView chip5 = view.findViewById(R.id.chipSettingsDur5);
@@ -743,6 +763,24 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             styleFilterChip(followDur2, followMinDurationMinutes == 2);
             styleFilterChip(followDur5, followMinDurationMinutes == 5);
             styleFilterChip(followDur10, followMinDurationMinutes == 10);
+
+            int lead = EpgReminderManager.getLeadMinutes(this);
+            styleFilterChip(chipLead0, lead == 0);
+            styleFilterChip(chipLead1, lead == 1);
+            styleFilterChip(chipLead5, lead == 5);
+            styleFilterChip(chipLead10, lead == 10);
+
+            String sound = EpgReminderManager.getSoundUri(this);
+            String soundLabel;
+            if (EpgReminderManager.SOUND_SILENT.equals(sound)) {
+                soundLabel = "بی‌صدا";
+            } else if (EpgReminderManager.SOUND_DEFAULT.equals(sound)) {
+                soundLabel = "پیش‌فرض";
+            } else {
+                soundLabel = "انتخاب‌شده";
+            }
+            btnNotifySound.setText("صدای اعلان: " + soundLabel);
+            chkNotifyTts.setChecked(EpgReminderManager.isTtsEnabled(this));
 
             chkNext.setChecked(showNextProgram);
             chkTvFocus.setVisibility(isTvDevice() ? View.VISIBLE : View.GONE);
@@ -782,6 +820,31 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnEpgSepehr.setOnClickListener(v -> {
             setEpgSource(EpgManager.SOURCE_SEPEHR);
             syncSheet.run();
+        });
+
+        View.OnClickListener leadClick = v -> {
+            int minutes = 0;
+            int id = v.getId();
+            if (id == R.id.chipLead1) minutes = 1;
+            else if (id == R.id.chipLead5) minutes = 5;
+            else if (id == R.id.chipLead10) minutes = 10;
+            EpgReminderManager.setLeadMinutes(this, minutes);
+            EpgReminderManager.rescheduleAllPending(this);
+            scheduleFollowedReminders();
+            syncSheet.run();
+        };
+        chipLead0.setOnClickListener(leadClick);
+        chipLead1.setOnClickListener(leadClick);
+        chipLead5.setOnClickListener(leadClick);
+        chipLead10.setOnClickListener(leadClick);
+
+        btnNotifySound.setOnClickListener(v -> openNotificationSoundPicker());
+        chkNotifyTts.setOnCheckedChangeListener((buttonView, isChecked) -> {
+            EpgReminderManager.setTtsEnabled(this, isChecked);
+            EpgReminderReceiver.ensureNotificationChannel(this);
+            scheduleFollowedReminders();
+            syncSheet.run();
+            showToast(isChecked ? "نام برنامه با TTS خوانده می‌شود" : "خواندن نام برنامه غیرفعال شد", true);
         });
 
         View.OnClickListener followDurClick = v -> {
@@ -863,6 +926,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         ImageButton btnChDown = findViewById(R.id.btnRemoteChDown);
 
         btnMenu.setOnClickListener(v -> toggleRemotePanel());
+        ImageButton btnFollowed = findViewById(R.id.btnRemoteFollowed);
+        btnFollowed.setOnClickListener(v -> openFollowedProgramsSheet());
         btnVolDown.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_DOWN, true));
         btnVolUp.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_VOL_UP, true));
         btnPower.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_POWER, false));
@@ -905,9 +970,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 saveRemoteBarEdge();
                 if (reopenPanelAfterDrag && isRemotePanelOpen) {
                     reopenPanelAfterDrag = false;
+                    remotePanelWrapper.setAlpha(1f);
                     remotePanelWrapper.setVisibility(View.VISIBLE);
-                    remotePanelWrapper.setAlpha(0f);
-                    remotePanelWrapper.animate().alpha(1f).setDuration(150).start();
                 }
             }
         });
@@ -1044,7 +1108,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         // Ellipsis rotates 90 degrees in the horizontal dock (as in the reference).
         View menu = findViewById(R.id.btnRemoteMenu);
         if (menu != null) {
-            menu.animate().rotation(horizontal ? 90f : 0f).setDuration(250).start();
+            // Applied instantly so nothing animates after the bar is released.
+            menu.setRotation(horizontal ? 90f : 0f);
         }
 
         positionRemotePanel(edge, horizontal, barThickness, gap, screenW, screenH);
@@ -2025,13 +2090,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         TextView btnSourceIrib = view.findViewById(R.id.btnSheetSourceIrib);
         TextView btnSourceSepehr = view.findViewById(R.id.btnSheetSourceSepehr);
 
-        TextView chipDur0 = view.findViewById(R.id.chipDur0);
-        TextView chipDur5 = view.findViewById(R.id.chipDur5);
-        TextView chipDur10 = view.findViewById(R.id.chipDur10);
-        TextView chipDur15 = view.findViewById(R.id.chipDur15);
-        TextView chipDur30 = view.findViewById(R.id.chipDur30);
-        TextView chipDur60 = view.findViewById(R.id.chipDur60);
-
         RecyclerView rvChips = view.findViewById(R.id.rvEpgChannelChips);
         RecyclerView rvPrograms = view.findViewById(R.id.rvEpgPrograms);
         View loadingView = view.findViewById(R.id.epgLoadingView);
@@ -2055,16 +2113,12 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                         () -> programAdapterHolder[0].notifyItemChanged(pos)));
         programAdapterHolder[0].setFollowListener((program, pos) ->
                 openFollowProgramDialog(activeChannel[0], program));
+        programAdapterHolder[0].setFollowedRuleListener(rule -> {
+            FollowedProgram fresh = followedPrograms.findById(rule.id);
+            showFollowRuleEditor(fresh != null ? fresh : rule);
+        });
+        programAdapterHolder[0].setFollowedRules(followedPrograms.load());
         rvPrograms.setAdapter(programAdapterHolder[0]);
-
-        final Runnable updateFilterChips = () -> {
-            styleFilterChip(chipDur0, epgMinDurationMinutes == 0);
-            styleFilterChip(chipDur5, epgMinDurationMinutes == 5);
-            styleFilterChip(chipDur10, epgMinDurationMinutes == 10);
-            styleFilterChip(chipDur15, epgMinDurationMinutes == 15);
-            styleFilterChip(chipDur30, epgMinDurationMinutes == 30);
-            styleFilterChip(chipDur60, epgMinDurationMinutes == 60);
-        };
 
         final Runnable updateSourceButtons = () -> {
             boolean iribSupported = IribConductorClient.isSupported(activeChannel[0].uid);
@@ -2087,6 +2141,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         final Runnable[] renderCachedOrFetch = new Runnable[1];
         final boolean[] forceNextLoad = {false};
+        final boolean[] noFallback = {false};
 
         final EpgDisplayCallback displaySchedule = new EpgDisplayCallback() {
             @Override
@@ -2099,20 +2154,19 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                     return;
                 }
                 shownSchedule[0] = sched;
+                programAdapterHolder[0].setFollowedRules(followedPrograms.load());
                 List<EpgProgram> filtered = filterProgramsForDisplay(sched, searchQuery[0]);
                 long now = System.currentTimeMillis();
                 int scrollTo = programAdapterHolder[0].setPrograms(
-                        activeChannel[0].uid, filtered, now, epgMinDurationMinutes);
+                        activeChannel[0].uid, filtered, now, 0);
 
                 String srcText = EpgManager.SOURCE_IRIB.equals(sched.source) ? "پایگاه صداوسیما" : "سپهر";
-                int hiddenCount = sched.programs.size() - filtered.size();
-                String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " پنهان") : "";
                 long lastEnd = sched.getLastProgramEndMs();
                 String validUntil = lastEnd > 0 ? EpgProgram.formatTimeHHmm(lastEnd) : "—";
                 boolean cachedFromOtherSource = desiredSource[0] != null && sched.source != null
                         && !desiredSource[0].equals(sched.source);
                 String preferNote = cachedFromOtherSource ? " • جدول ذخیره‌شده" : "";
-                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + filterNote + preferNote);
+                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + preferNote);
                 updateSourceButtons.run();
 
                 loadingView.setVisibility(View.GONE);
@@ -2123,7 +2177,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                     if (searching) {
                         txtEmptyMsg.setText("برنامه‌ای با «" + searchQuery[0].trim() + "» پیدا نشد");
                     } else {
-                        txtEmptyMsg.setText("با فیلتر فعلی (" + epgMinDurationMinutes + "+ دقیقه) برنامه‌ای در این بازه نیست");
+                        txtEmptyMsg.setText("برنامه‌ای برای امروز ثبت نشده است");
                     }
                 } else {
                     emptyView.setVisibility(View.GONE);
@@ -2142,7 +2196,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         renderCachedOrFetch[0] = () -> {
             final ChannelItem ch = activeChannel[0];
             final boolean force = forceNextLoad[0];
+            final boolean allowFallback = !noFallback[0];
             forceNextLoad[0] = false;
+            noFallback[0] = false;
 
             final String reqSource = (EpgManager.SOURCE_IRIB.equals(desiredSource[0])
                     && !IribConductorClient.isSupported(ch.uid))
@@ -2152,7 +2208,6 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             txtTitle.setText("جدول پخش " + ch.name);
             imageCache.loadChannelLogo(ch, imgHeaderLogo);
             updateSourceButtons.run();
-            updateFilterChips.run();
 
             final int gen = ++loadGeneration[0];
 
@@ -2169,7 +2224,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             loadingView.setVisibility(View.VISIBLE);
 
             // Allow transparent fallback between sources since both carry the same broadcast schedule
-            epgManager.fetchChannelScheduleAsync(ch, reqSource, force, true, (schedule, errorMsg) -> mainHandler.post(() -> {
+            epgManager.fetchChannelScheduleAsync(ch, reqSource, force, allowFallback, (schedule, errorMsg) -> mainHandler.post(() -> {
                 if (gen != loadGeneration[0] || !dialog.isShowing()) return;
                 if (schedule != null && !schedule.programs.isEmpty()) {
                     displaySchedule.show(schedule);
@@ -2212,8 +2267,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             rvChips.post(() -> rvChips.scrollToPosition(initChipIdx));
         }
 
-        // Source buttons only switch the preferred source: a fresh cached schedule
-        // is reused as-is (tghe same broadcast schedule), no refetch on every tap.
+        // Tapping a source button fetches that source explicitly. A cached schedule is
+        // still kept for the home cards, but the sheet shows the freshly requested one,
+        // and the request does not silently fall back to the other source.
         btnSourceIrib.setOnClickListener(v -> {
             if (!IribConductorClient.isSupported(activeChannel[0].uid)) {
                 txtSubtitle.setText("این شبکه در پایگاه صداوسیما موجود نیست؛ جدول از سپهر نمایش داده می‌شود");
@@ -2223,12 +2279,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             epgSource = EpgManager.SOURCE_IRIB;
             prefs.edit().putString(KEY_EPG_SOURCE, epgSource).apply();
             updateSourceButtons.run();
-            if (shownSchedule[0] != null) {
-                // A fresh schedule is reused (no refetch); just refresh the header row.
-                displaySchedule.show(shownSchedule[0]);
-            } else {
-                renderCachedOrFetch[0].run();
-            }
+            forceNextLoad[0] = true;
+            noFallback[0] = true;
+            renderCachedOrFetch[0].run();
         });
 
         btnSourceSepehr.setOnClickListener(v -> {
@@ -2236,45 +2289,22 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             epgSource = EpgManager.SOURCE_SEPEHR;
             prefs.edit().putString(KEY_EPG_SOURCE, epgSource).apply();
             updateSourceButtons.run();
-            if (shownSchedule[0] != null) {
-                displaySchedule.show(shownSchedule[0]);
-            } else {
-                renderCachedOrFetch[0].run();
-            }
+            forceNextLoad[0] = true;
+            noFallback[0] = true;
+            renderCachedOrFetch[0].run();
         });
 
         btnRefreshEpg.setOnClickListener(v -> {
             forceNextLoad[0] = true;
+            noFallback[0] = false;
             renderCachedOrFetch[0].run();
         });
 
         btnRetry.setOnClickListener(v -> {
             forceNextLoad[0] = true;
+            noFallback[0] = false;
             renderCachedOrFetch[0].run();
         });
-
-        View.OnClickListener filterClick = v -> {
-            int mins = 0;
-            int id = v.getId();
-            if (id == R.id.chipDur5) mins = 5;
-            else if (id == R.id.chipDur10) mins = 10;
-            else if (id == R.id.chipDur15) mins = 15;
-            else if (id == R.id.chipDur30) mins = 30;
-            else if (id == R.id.chipDur60) mins = 60;
-
-            setEpgMinDuration(mins);
-            updateFilterChips.run();
-            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
-            if (cur != null) {
-                displaySchedule.show(cur);
-            }
-        };
-        chipDur0.setOnClickListener(filterClick);
-        chipDur5.setOnClickListener(filterClick);
-        chipDur10.setOnClickListener(filterClick);
-        chipDur15.setOnClickListener(filterClick);
-        chipDur30.setOnClickListener(filterClick);
-        chipDur60.setOnClickListener(filterClick);
 
         editSearch.addTextChangedListener(new TextWatcher() {
             @Override
@@ -2305,9 +2335,13 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
     }
 
-    /** Filters the schedule by the duration chips and the in-sheet search query. */
+    /**
+     * The EPG sheet lists every program of the day, including the short ones
+     * (promos/breaks). The minimum-duration setting only affects the "next"
+     * line of the channel card and the reminder/follow matching.
+     */
     private List<EpgProgram> filterProgramsForDisplay(ChannelSchedule sched, String query) {
-        List<EpgProgram> filtered = sched.getFilteredPrograms(epgMinDurationMinutes);
+        List<EpgProgram> filtered = new ArrayList<>(sched.programs);
         String trimmed = query != null ? query.trim() : "";
         if (trimmed.isEmpty()) return filtered;
         String needle = FollowedProgram.stripToLettersAndDigits(trimmed);
@@ -2636,7 +2670,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             boolean past = airing.program.endMs <= now;
             row.setAlpha(past ? 0.55f : 1f);
             if (live) {
-                row.setBackgroundResource(R.drawable.bg_model_selected);
+                // Solid accent background: white text stays readable (the old
+                // translucent background made it unreadable).
+                row.setBackgroundResource(R.drawable.bg_follow_live);
                 title.setTextColor(0xFFFFFFFF);
                 time.setTextColor(0xFFFFFFFF);
                 channel.setTextColor(0xFFFFFFFF);
@@ -2653,12 +2689,31 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             TextView details = row.findViewById(R.id.txtFollowRuleDetails);
             TextView btnEdit = row.findViewById(R.id.btnFollowRuleEdit);
             TextView btnDelete = row.findViewById(R.id.btnFollowRuleDelete);
+            TextView btnNotify = row.findViewById(R.id.btnFollowRuleNotify);
             name.setText(rule.name);
             String channelLabel = rule.matchesAllChannels()
                     ? "همه شبکه‌ها"
                     : (rule.channelName != null && !rule.channelName.isEmpty() ? rule.channelName : "شبکه");
-            details.setText(channelLabel + " • " + rule.describeDays() + " • " + rule.describeTime()
-                    + " • " + (rule.notifyEnabled ? "اطلاع‌رسانی روشن" : "اطلاع‌رسانی خاموش"));
+            details.setText(channelLabel + " • " + rule.describeDays() + " • " + rule.describeTime());
+
+            btnNotify.setText(rule.notifyEnabled ? "اطلاع‌رسانی روشن" : "اطلاع‌رسانی خاموش");
+            btnNotify.setBackgroundResource(rule.notifyEnabled
+                    ? R.drawable.bg_btn_notify_active : R.drawable.bg_chip_default);
+            btnNotify.setTextColor(rule.notifyEnabled ? 0xFFFFFFFF : 0xFF6B7280);
+            btnNotify.setOnClickListener(v -> {
+                FollowedProgram fresh = followedPrograms.findById(rule.id);
+                FollowedProgram target = fresh != null ? fresh : rule;
+                target.notifyEnabled = !target.notifyEnabled;
+                followedPrograms.upsert(target);
+                if (!target.notifyEnabled) {
+                    cancelFollowReminders(target);
+                } else {
+                    scheduleFollowedReminders();
+                }
+                refreshFollowedSections();
+                showToast(target.notifyEnabled
+                        ? "اطلاع‌رسانی این برنامه روشن شد" : "اطلاع‌رسانی این برنامه خاموش شد", true);
+            });
             btnEdit.setOnClickListener(v -> showFollowRuleEditor(followedPrograms.findById(rule.id) != null
                     ? followedPrograms.findById(rule.id)
                     : rule));
@@ -2674,6 +2729,34 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     /** Opens the system battery-optimization list so reminders are not delayed. */
+    /** Lets the user pick the notification sound (or silence) for reminders. */
+    private void openNotificationSoundPicker() {
+        try {
+            Intent intent = new Intent(android.media.RingtoneManager.ACTION_RINGTONE_PICKER);
+            intent.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TYPE,
+                    android.media.RingtoneManager.TYPE_NOTIFICATION);
+            intent.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_TITLE, "صدای اعلان یادآور پخش");
+            intent.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true);
+            intent.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, true);
+            intent.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_DEFAULT_URI,
+                    android.provider.Settings.System.DEFAULT_NOTIFICATION_URI);
+
+            String current = EpgReminderManager.getSoundUri(this);
+            Uri existing;
+            if (EpgReminderManager.SOUND_SILENT.equals(current)) {
+                existing = null;
+            } else if (EpgReminderManager.SOUND_DEFAULT.equals(current)) {
+                existing = android.provider.Settings.System.DEFAULT_NOTIFICATION_URI;
+            } else {
+                existing = Uri.parse(current);
+            }
+            intent.putExtra(android.media.RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, existing);
+            notifySoundLauncher.launch(intent);
+        } catch (Exception e) {
+            showToast("انتخاب صدا در این دستگاه ممکن نیست", false);
+        }
+    }
+
     private void openBatteryOptimizationSettings() {
         try {
             Intent intent = new Intent(android.provider.Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS);

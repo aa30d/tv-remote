@@ -156,15 +156,27 @@ public class ChannelSchedule {
             }
         }
 
-        // Next program is always the immediate upcoming one, even when
-        // shorter than the minimum duration filter.
+        // The next program shown on the channel card skips entries shorter than
+        // the minimum duration filter (promos, breaks). The EPG sheet itself
+        // lists every program.
         EpgProgram next = null;
         for (int i = 0; i < programs.size(); i++) {
             EpgProgram p = programs.get(i);
             if (p == current) continue;
-            if (p.startMs > nowMs) {
+            if (p.startMs > nowMs && p.durationSeconds >= minSec) {
                 next = p;
                 break;
+            }
+        }
+        if (next == null && minSec > 0) {
+            // Nothing long enough ahead: fall back to the immediate next entry.
+            for (int i = 0; i < programs.size(); i++) {
+                EpgProgram p = programs.get(i);
+                if (p == current) continue;
+                if (p.startMs > nowMs) {
+                    next = p;
+                    break;
+                }
             }
         }
 

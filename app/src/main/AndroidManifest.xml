@@ -17,6 +17,13 @@
     <uses-feature
         android:name="android.software.leanback"
         android:required="false" />
+    <!-- TextToSpeech engine lookup on Android 11+ -->
+    <queries>
+        <intent>
+            <action android:name="android.intent.action.TTS_SERVICE" />
+        </intent>
+    </queries>
+
     <uses-feature
         android:name="android.hardware.touchscreen"
         android:required="false" />
