@@ -472,128 +472,130 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Semi-transparent Floating Remote Bar (docks to any corner; horizontal at bottom) -->
+    <!-- Floating remote (reference art: red power circle + semi-transparent blue pills).
+         Docks to any corner; becomes horizontal at the bottom corners. -->
     <ir.smartremote.app.CornerDraggableBar
         android:id="@+id/remoteBottomBar"
-        android:layout_width="56dp"
+        android:layout_width="wrap_content"
         android:layout_height="wrap_content"
         android:layout_gravity="bottom|right"
         android:layout_marginLeft="12dp"
         android:layout_marginRight="12dp"
         android:layout_marginBottom="18dp"
-        android:background="@drawable/bg_fab_bar"
+        android:background="@android:color/transparent"
         android:elevation="14dp"
         android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="4dp"
-        android:paddingTop="8dp"
-        android:paddingBottom="10dp">
+        android:orientation="vertical">
 
-        <!-- Subtle Drag Handle Pill (vertical dock) -->
-        <View
-            android:id="@+id/barDragHandle"
-            android:layout_width="22dp"
-            android:layout_height="3dp"
-            android:layout_marginBottom="6dp"
-            android:background="@drawable/bg_drag_handle" />
+        <!-- Power -->
+        <ImageButton
+            android:id="@+id/btnRemotePower"
+            android:layout_width="52dp"
+            android:layout_height="52dp"
+            android:background="@drawable/bg_fab_power"
+            android:contentDescription="پاور"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus_oval"
+            android:padding="13dp"
+            android:scaleType="fitCenter"
+            android:src="@drawable/ic_power" />
 
-        <!-- Power + Tiny IR LED Indicator -->
-        <FrameLayout
+        <!-- Volume group: up / down / mute -->
+        <LinearLayout
+            android:id="@+id/remoteVolGroup"
             android:layout_width="48dp"
-            android:layout_height="46dp">
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_fab_group"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
 
             <ImageButton
-                android:id="@+id/btnRemotePower"
-                android:layout_width="46dp"
-                android:layout_height="46dp"
-                android:layout_gravity="center"
-                android:background="@drawable/bg_remote_key"
-                android:contentDescription="پاور"
+                android:id="@+id/btnRemoteVolUp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="افزایش صدا"
                 android:focusable="true"
-                android:foreground="@drawable/fg_tv_focus"
-                android:padding="11dp"
+                android:foreground="@drawable/fg_tv_focus_oval"
+                android:padding="10dp"
                 android:scaleType="fitCenter"
-                android:src="@drawable/ic_power" />
+                android:src="@drawable/ic_volume_high" />
 
-            <View
-                android:id="@+id/irLedDot"
-                android:layout_width="7dp"
-                android:layout_height="7dp"
-                android:layout_gravity="top|end"
-                android:layout_marginTop="6dp"
-                android:layout_marginEnd="6dp"
-                android:alpha="0"
-                android:background="@drawable/bg_ir_dot" />
-        </FrameLayout>
+            <ImageButton
+                android:id="@+id/btnRemoteVolDown"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:alpha="0.92"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="کاهش صدا"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus_oval"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_volume_low" />
 
-        <!-- Volume Up -->
-        <ImageButton
-            android:id="@+id/btnRemoteVolUp"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="2dp"
-            android:background="@drawable/bg_remote_key"
-            android:contentDescription="افزایش صدا"
-            android:focusable="true"
-            android:foreground="@drawable/fg_tv_focus"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_volume_high" />
+            <ImageButton
+                android:id="@+id/btnRemoteMute"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="بی‌صدا"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus_oval"
+                android:padding="10dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_mute" />
+        </LinearLayout>
 
-        <!-- Volume Down -->
-        <ImageButton
-            android:id="@+id/btnRemoteVolDown"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="2dp"
-            android:alpha="0.88"
-            android:background="@drawable/bg_remote_key"
-            android:contentDescription="کاهش صدا"
-            android:focusable="true"
-            android:foreground="@drawable/fg_tv_focus"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_volume_low" />
+        <!-- Channel group: next / previous -->
+        <LinearLayout
+            android:id="@+id/remoteChannelGroup"
+            android:layout_width="48dp"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:background="@drawable/bg_fab_group"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingVertical="3dp">
 
-        <!-- Next Channel -->
-        <ImageButton
-            android:id="@+id/btnRemoteChUp"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="2dp"
-            android:background="@drawable/bg_remote_key"
-            android:contentDescription="شبکه بعدی"
-            android:focusable="true"
-            android:foreground="@drawable/fg_tv_focus"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_ch_next" />
+            <ImageButton
+                android:id="@+id/btnRemoteChUp"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="شبکه بعدی"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus_oval"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_chevron_up" />
 
-        <!-- Previous Channel -->
-        <ImageButton
-            android:id="@+id/btnRemoteChDown"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="2dp"
-            android:background="@drawable/bg_remote_key"
-            android:contentDescription="شبکه قبلی"
-            android:focusable="true"
-            android:foreground="@drawable/fg_tv_focus"
-            android:padding="11dp"
-            android:scaleType="fitCenter"
-            android:src="@drawable/ic_ch_prev" />
+            <ImageButton
+                android:id="@+id/btnRemoteChDown"
+                android:layout_width="44dp"
+                android:layout_height="44dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:contentDescription="شبکه قبلی"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus_oval"
+                android:padding="9dp"
+                android:scaleType="fitCenter"
+                android:src="@drawable/ic_chevron_down" />
+        </LinearLayout>
 
-        <!-- Dots Menu Toggle -->
+        <!-- Opens the full remote panel (numpad / D-Pad / pages 3-4) -->
         <ImageButton
             android:id="@+id/btnRemoteMenu"
-            android:layout_width="46dp"
-            android:layout_height="46dp"
-            android:layout_marginTop="2dp"
-            android:background="@drawable/bg_remote_key"
+            android:layout_width="30dp"
+            android:layout_height="30dp"
+            android:layout_marginTop="6dp"
+            android:background="@drawable/bg_dark_pill"
             android:contentDescription="منوی ریموت"
             android:focusable="true"
-            android:foreground="@drawable/fg_tv_focus"
-            android:padding="10dp"
+            android:foreground="@drawable/fg_tv_focus_oval"
+            android:padding="6dp"
             android:scaleType="fitCenter"
             android:src="@drawable/ic_ellipsis" />
     </ir.smartremote.app.CornerDraggableBar>

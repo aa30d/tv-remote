@@ -785,6 +785,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         ImageButton btnVolDown = findViewById(R.id.btnRemoteVolDown);
         ImageButton btnVolUp = findViewById(R.id.btnRemoteVolUp);
         ImageButton btnPower = findViewById(R.id.btnRemotePower);
+        ImageButton btnMute = findViewById(R.id.btnRemoteMute);
         ImageButton btnChUp = findViewById(R.id.btnRemoteChUp);
         ImageButton btnChDown = findViewById(R.id.btnRemoteChDown);
 
@@ -795,6 +796,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnVolDown.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_VOL_DOWN));
         btnVolUp.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_VOL_UP));
         btnPower.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_POWER));
+
+        btnMute.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_MUTE, false));
+        btnMute.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_MUTE));
 
         btnChUp.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_CH_UP, true));
         btnChDown.setOnTouchListener(irManager.createButtonTouchListener(IrManager.ID_CH_DOWN, true));
@@ -876,8 +880,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         remoteBottomBar.setOrientation(horizontal ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
         FrameLayout.LayoutParams barLp = (FrameLayout.LayoutParams) remoteBottomBar.getLayoutParams();
-        barLp.width = horizontal ? ViewGroup.LayoutParams.WRAP_CONTENT : barThickness;
-        barLp.height = horizontal ? barThickness : ViewGroup.LayoutParams.WRAP_CONTENT;
+        barLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+        barLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
         barLp.gravity = (dockedBottom ? Gravity.BOTTOM : Gravity.TOP)
                 | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
         barLp.leftMargin = marginEdge;
@@ -891,7 +895,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             View child = remoteBottomBar.getChildAt(i);
             LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
             if (horizontal) {
-                lp.leftMargin = dp(2);
+                lp.leftMargin = dp(4);
                 lp.rightMargin = 0;
                 lp.topMargin = 0;
                 lp.bottomMargin = 0;
@@ -903,10 +907,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
             child.setLayoutParams(lp);
         }
-        View dragHandle = findViewById(R.id.barDragHandle);
-        if (dragHandle != null) {
-            dragHandle.setVisibility(horizontal ? View.GONE : View.VISIBLE);
-        }
+
+        // The pill groups also flip so each group keeps its icon row inline.
+        applyGroupOrientation(findViewById(R.id.remoteVolGroup), horizontal);
+        applyGroupOrientation(findViewById(R.id.remoteChannelGroup), horizontal);
 
         // Expanded panel is placed beside (or above) the bar without leaving the screen.
         int panelMaxWidth = Math.min(dp(290), Math.max(dp(220),
@@ -938,6 +942,31 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             ViewGroup.LayoutParams lp = remotePanelWrapper.getLayoutParams();
             lp.height = maxPanelHeight;
             remotePanelWrapper.setLayoutParams(lp);
+        }
+    }
+
+    /** Lays the icons of one floating pill horizontally or vertically. */
+    private void applyGroupOrientation(LinearLayout group, boolean horizontal) {
+        if (group == null) return;
+        group.setOrientation(horizontal ? LinearLayout.HORIZONTAL : LinearLayout.VERTICAL);
+        ViewGroup.LayoutParams gp = group.getLayoutParams();
+        if (horizontal) {
+            gp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
+            gp.height = dp(48);
+        } else {
+            gp.width = dp(48);
+            gp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+        }
+        group.setPadding(dp(2), dp(3), dp(2), dp(3));
+        group.setLayoutParams(gp);
+        for (int i = 0; i < group.getChildCount(); i++) {
+            View child = group.getChildAt(i);
+            LinearLayout.LayoutParams lp = (LinearLayout.LayoutParams) child.getLayoutParams();
+            lp.leftMargin = 0;
+            lp.rightMargin = 0;
+            lp.topMargin = 0;
+            lp.bottomMargin = 0;
+            child.setLayoutParams(lp);
         }
     }
 

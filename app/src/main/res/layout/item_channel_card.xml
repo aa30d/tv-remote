@@ -170,8 +170,8 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
                     android:contentDescription="پخش تلوبیون"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_telewebion" />
@@ -189,8 +189,8 @@
                 android:orientation="horizontal">
 
                 <ImageView
-                    android:layout_width="22dp"
-                    android:layout_height="22dp"
+                    android:layout_width="26dp"
+                    android:layout_height="26dp"
                     android:contentDescription="پخش سپهر"
                     android:scaleType="fitCenter"
                     android:src="@drawable/ic_sepehr" />
