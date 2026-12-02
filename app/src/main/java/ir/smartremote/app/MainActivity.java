@@ -2132,6 +2132,13 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         TextView btnSourceIrib = view.findViewById(R.id.btnSheetSourceIrib);
         TextView btnSourceSepehr = view.findViewById(R.id.btnSheetSourceSepehr);
 
+        TextView chipDur0 = view.findViewById(R.id.chipDur0);
+        TextView chipDur5 = view.findViewById(R.id.chipDur5);
+        TextView chipDur10 = view.findViewById(R.id.chipDur10);
+        TextView chipDur15 = view.findViewById(R.id.chipDur15);
+        TextView chipDur30 = view.findViewById(R.id.chipDur30);
+        TextView chipDur60 = view.findViewById(R.id.chipDur60);
+
         RecyclerView rvChips = view.findViewById(R.id.rvEpgChannelChips);
         RecyclerView rvPrograms = view.findViewById(R.id.rvEpgPrograms);
         View loadingView = view.findViewById(R.id.epgLoadingView);
@@ -2161,6 +2168,15 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         });
         programAdapterHolder[0].setFollowedRules(followedPrograms.load());
         rvPrograms.setAdapter(programAdapterHolder[0]);
+
+        final Runnable updateFilterChips = () -> {
+            styleFilterChip(chipDur0, epgMinDurationMinutes == 0);
+            styleFilterChip(chipDur5, epgMinDurationMinutes == 5);
+            styleFilterChip(chipDur10, epgMinDurationMinutes == 10);
+            styleFilterChip(chipDur15, epgMinDurationMinutes == 15);
+            styleFilterChip(chipDur30, epgMinDurationMinutes == 30);
+            styleFilterChip(chipDur60, epgMinDurationMinutes == 60);
+        };
 
         final Runnable updateSourceButtons = () -> {
             boolean iribSupported = IribConductorClient.isSupported(activeChannel[0].uid);
@@ -2200,15 +2216,18 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 List<EpgProgram> filtered = filterProgramsForDisplay(sched, searchQuery[0]);
                 long now = System.currentTimeMillis();
                 int scrollTo = programAdapterHolder[0].setPrograms(
-                        activeChannel[0].uid, filtered, now, 0);
+                        activeChannel[0].uid, filtered, now, epgMinDurationMinutes);
 
                 String srcText = EpgManager.SOURCE_IRIB.equals(sched.source) ? "پایگاه صداوسیما" : "سپهر";
+                int hiddenCount = (searchQuery[0] == null || searchQuery[0].trim().isEmpty())
+                        ? sched.programs.size() - filtered.size() : 0;
+                String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " کوتاه پنهان") : "";
                 long lastEnd = sched.getLastProgramEndMs();
                 String validUntil = lastEnd > 0 ? EpgProgram.formatTimeHHmm(lastEnd) : "—";
                 boolean cachedFromOtherSource = desiredSource[0] != null && sched.source != null
                         && !desiredSource[0].equals(sched.source);
                 String preferNote = cachedFromOtherSource ? " • جدول ذخیره‌شده" : "";
-                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + preferNote);
+                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + filterNote + preferNote);
                 updateSourceButtons.run();
 
                 loadingView.setVisibility(View.GONE);
@@ -2219,7 +2238,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                     if (searching) {
                         txtEmptyMsg.setText("برنامه‌ای با «" + searchQuery[0].trim() + "» پیدا نشد");
                     } else {
-                        txtEmptyMsg.setText("برنامه‌ای برای امروز ثبت نشده است");
+                        txtEmptyMsg.setText("با فیلتر فعلی (" + epgMinDurationMinutes
+                                + "+ دقیقه) برنامه‌ای در این بازه نیست");
                     }
                 } else {
                     emptyView.setVisibility(View.GONE);
@@ -2250,6 +2270,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             txtTitle.setText("جدول پخش " + ch.name);
             imageCache.loadChannelLogo(ch, imgHeaderLogo);
             updateSourceButtons.run();
+            updateFilterChips.run();
 
             final int gen = ++loadGeneration[0];
 
@@ -2336,6 +2357,29 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             renderCachedOrFetch[0].run();
         });
 
+        View.OnClickListener filterClick = v -> {
+            int mins = 0;
+            int id = v.getId();
+            if (id == R.id.chipDur5) mins = 5;
+            else if (id == R.id.chipDur10) mins = 10;
+            else if (id == R.id.chipDur15) mins = 15;
+            else if (id == R.id.chipDur30) mins = 30;
+            else if (id == R.id.chipDur60) mins = 60;
+
+            setEpgMinDuration(mins);
+            updateFilterChips.run();
+            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
+            if (cur != null) {
+                displaySchedule.show(cur);
+            }
+        };
+        chipDur0.setOnClickListener(filterClick);
+        chipDur5.setOnClickListener(filterClick);
+        chipDur10.setOnClickListener(filterClick);
+        chipDur15.setOnClickListener(filterClick);
+        chipDur30.setOnClickListener(filterClick);
+        chipDur60.setOnClickListener(filterClick);
+
         btnRefreshEpg.setOnClickListener(v -> {
             forceNextLoad[0] = true;
             noFallback[0] = false;
@@ -2378,12 +2422,38 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     /**
-     * The EPG sheet lists every program of the day, including the short ones
-     * (promos/breaks). The minimum-duration setting only affects the "next"
-     * line of the channel card and the reminder/follow matching.
+     * Applies the «حداقل مدت» filter (persisted globally) to the sheet, but never
+     * hides the program that airs right after the one currently on air, plus the
+     * in-sheet search query.
      */
     private List<EpgProgram> filterProgramsForDisplay(ChannelSchedule sched, String query) {
-        List<EpgProgram> filtered = new ArrayList<>(sched.programs);
+        int minSec = epgMinDurationMinutes > 0 ? epgMinDurationMinutes * 60 : 0;
+        long now = System.currentTimeMillis();
+
+        // Program right after the current one: always visible, whatever its length.
+        EpgProgram immediateNext = null;
+        int currentIdx = -1;
+        for (int i = 0; i < sched.programs.size(); i++) {
+            if (sched.programs.get(i).isActiveAt(now)) currentIdx = i;
+        }
+        if (currentIdx >= 0 && currentIdx + 1 < sched.programs.size()) {
+            immediateNext = sched.programs.get(currentIdx + 1);
+        } else if (currentIdx < 0) {
+            for (EpgProgram candidate : sched.programs) {
+                if (candidate.startMs > now) {
+                    immediateNext = candidate;
+                    break;
+                }
+            }
+        }
+
+        List<EpgProgram> filtered = new ArrayList<>();
+        for (EpgProgram program : sched.programs) {
+            if (program == immediateNext || minSec <= 0 || program.durationSeconds >= minSec) {
+                filtered.add(program);
+            }
+        }
+
         String trimmed = query != null ? query.trim() : "";
         if (trimmed.isEmpty()) return filtered;
         String needle = FollowedProgram.stripToLettersAndDigits(trimmed);
