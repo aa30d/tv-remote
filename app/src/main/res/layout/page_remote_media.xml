@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:gravity="center"
+    android:layoutDirection="ltr"
+    android:orientation="vertical"
+    android:padding="12dp">
+
+    <!-- Row 1: Play, Pause, Stop, Rec -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <ImageButton android:id="@+id/keyPlay" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="پخش" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_media_play"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyPause" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="توقف موقت" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_media_pause"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyStop" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="توقف" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_media_stop"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyRec" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="ضبط" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_rec"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+    </LinearLayout>
+
+    <!-- Row 2: Rwd, Ffwd, Prev, Next -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <ImageButton android:id="@+id/keyRwd" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="عقبگرد" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_rwd"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyFfwd" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="جلوبرنده" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_ffwd"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyPrev" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="قبلی" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_prev"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyNext" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="بعدی" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_next"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+    </LinearLayout>
+
+    <!-- Row 3: Red, Green, Blue, Yellow -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <TextView android:id="@+id/keyRed" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="●" android:textColor="#EF4444" android:textSize="22sp"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <TextView android:id="@+id/keyGreen" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="●" android:textColor="#22C55E" android:textSize="22sp"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <TextView android:id="@+id/keyBlue" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="●" android:textColor="#3B82F6" android:textSize="22sp"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <TextView android:id="@+id/keyYellow" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:gravity="center" android:text="●" android:textColor="#EAB308" android:textSize="22sp"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+    </LinearLayout>
+
+    <!-- Row 4: Menu, Home, List, Setting -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1"
+        android:orientation="horizontal">
+
+        <ImageButton android:id="@+id/keyMenu2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="منو" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_ellipsis"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyHome2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="خانه" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_home"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keyList2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="لیست" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_list"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+        <ImageButton android:id="@+id/keySetting2" android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1" android:background="@drawable/bg_remote_key" android:contentDescription="تنظیمات" android:padding="13dp" android:scaleType="fitCenter" android:src="@drawable/ic_settings"
+        android:focusable="true"
+        android:foreground="@drawable/fg_tv_focus" />
+    </LinearLayout>
+</LinearLayout>

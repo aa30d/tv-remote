@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- App glyph supplied by the user, fitted into the 108dp adaptive-icon canvas (safe zone). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <group
+        android:scaleX="0.05"
+        android:scaleY="0.05"
+        android:translateX="18"
+        android:translateY="18">
+
+        <!-- signal arcs -->
+        <path
+            android:pathData="M349,251c144,-175 597,-178 743,-6"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="60"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M460,356c125,-125 395,-128 521,-4"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="40"
+            android:strokeLineCap="round" />
+        <path
+            android:pathData="M548,445c90,-83 251,-81 345,-3"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="30"
+            android:strokeLineCap="round" />
+
+        <!-- screen body -->
+        <path
+            android:pathData="M392,1440V725c0,-87 70,-157 157,-157h342c87,0 158,70 158,157v715"
+            android:fillColor="#00000000"
+            android:strokeColor="#FFFFFF"
+            android:strokeWidth="51"
+            android:strokeLineCap="round" />
+
+        <!-- power dot -->
+        <path
+            android:pathData="M490,730a60,60 0,1 0,120 0a60,60 0,1 0,-120 0"
+            android:fillColor="#FFFFFF" />
+
+        <!-- inner status glyph -->
+        <path
+            android:pathData="M722,828a230,230 0,0 0,-86 16a36,36 0,0 0,-20 47a36,36 0,0 0,47 20a154,154 0,0 1,77 -10h0q19,3 37,10a36,36 0,0 0,47 -20a36,36 0,0 0,-21 -47q-26,-11 -54,-14h0zm169,109l-14,4a36,36 0,0 0,-17 48q9,19 13,39h0l2,27h0q0,20 -5,38h0q-4,20 -15,38h0l-4,7a36,36 0,0 0,11 50a36,36 0,0 0,50 -11a225,225 0,0 0,28 -67h0q7,-27 7,-55q0,0 0,0t0,0h0l-3,-39h0q-6,-30 -19,-58a36,36 0,0 0,-34 -21m-342,1a36,36 0,0 0,-34 20a225,225 0,0 0,-11 167a36,36 0,0 0,45 23a36,36 0,0 0,24 -45q-7,-20 -8,-39h0q-1,-21 4,-42h0q3,-17 11,-33a36,36 0,0 0,-18 -48zm83,249a36,36 0,0 0,-35 18a36,36 0,0 0,14 49q25,13 52,21q0,0 0,0t0,0a227,227 0,0 0,114 0a36,36 0,0 0,25 -44a36,36 0,0 0,-43 -26q-20,5 -40,5h0q-19,0 -38,-5h0q-18,-5 -36,-14z"
+            android:fillColor="#FFFFFF" />
+
+        <!-- dial -->
+        <path
+            android:pathData="M625,1055a95,95 0,1 0,190 0a95,95 0,1 0,-190 0"
+            android:fillColor="#FFFFFF" />
+    </group>
+</vector>

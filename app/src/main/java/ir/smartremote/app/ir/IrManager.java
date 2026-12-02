@@ -41,8 +41,10 @@ public class IrManager {
     // the previous channel entry/banner is still open, so EXIT is sent first.
     private static final int DIAL_EXIT_WINDOW_MS = 6000;
 
-    // Button IDs matching org.twinone.irremote.components.Button
+    // Button IDs matching org.twinone.irremote.components.Button (full set from divested-mobile/irremote)
     public static final int ID_POWER = 1;
+    public static final int ID_POWER_ON = 2;
+    public static final int ID_POWER_OFF = 3;
     public static final int ID_VOL_UP = 4;
     public static final int ID_VOL_DOWN = 5;
     public static final int ID_CH_UP = 6;
@@ -65,12 +67,35 @@ public class IrManager {
     public static final int ID_DIGIT_7 = 23;
     public static final int ID_DIGIT_8 = 24;
     public static final int ID_DIGIT_9 = 25;
-    public static final int ID_GUIDE = 27;
+    public static final int ID_SRC = 26; // Input / Source
+    public static final int ID_GUIDE = 27; // EPG
     public static final int ID_SMART = 28;
+    public static final int ID_LAST = 29;
     public static final int ID_CLEAR = 30;
     public static final int ID_EXIT = 31;
+    public static final int ID_CC = 32;
+    public static final int ID_INFO = 33;
+    public static final int ID_SLEEP = 34;
+    public static final int ID_PLAY = 35;
+    public static final int ID_PAUSE = 36;
+    public static final int ID_STOP = 37;
+    public static final int ID_FFWD = 38;
+    public static final int ID_RWD = 39;
+    public static final int ID_NEXT = 40;
+    public static final int ID_PREV = 41;
+    public static final int ID_REC = 42;
+    public static final int ID_DISP = 43;
+    public static final int ID_RED = 48;
+    public static final int ID_GREEN = 49;
+    public static final int ID_BLUE = 50;
+    public static final int ID_YELLOW = 51;
     public static final int ID_HOME = 61;
     public static final int ID_LIST = 62;
+    public static final int ID_FAV = 63;
+    public static final int ID_GAME = 64;
+    public static final int ID_HELP = 65;
+    public static final int ID_LANG = 66;
+    public static final int ID_MSG = 67;
     public static final int ID_SETTING = 68;
 
     private static final Map<Integer, int[]> FALLBACKS = new HashMap<>();
@@ -80,8 +105,16 @@ public class IrManager {
         FALLBACKS.put(ID_SETTING, new int[]{ID_SETTING, ID_MENU, ID_SMART});
         FALLBACKS.put(ID_BACK, new int[]{ID_BACK, ID_EXIT, ID_CLEAR});
         FALLBACKS.put(ID_EXIT, new int[]{ID_EXIT, ID_BACK, ID_CLEAR});
-        FALLBACKS.put(ID_CH_UP, new int[]{ID_CH_UP, 40, ID_NAV_UP});
-        FALLBACKS.put(ID_CH_DOWN, new int[]{ID_CH_DOWN, 41, ID_NAV_DOWN});
+        FALLBACKS.put(ID_CH_UP, new int[]{ID_CH_UP, ID_NEXT, ID_NAV_UP});
+        FALLBACKS.put(ID_CH_DOWN, new int[]{ID_CH_DOWN, ID_PREV, ID_NAV_DOWN});
+        FALLBACKS.put(ID_SRC, new int[]{ID_SRC, ID_MENU});
+        FALLBACKS.put(ID_INFO, new int[]{ID_INFO, ID_DISP, ID_MENU});
+        FALLBACKS.put(ID_GUIDE, new int[]{ID_GUIDE, ID_LIST, ID_MENU});
+        FALLBACKS.put(ID_LAST, new int[]{ID_LAST, ID_BACK});
+        FALLBACKS.put(ID_NEXT, new int[]{ID_NEXT, ID_CH_UP});
+        FALLBACKS.put(ID_PREV, new int[]{ID_PREV, ID_CH_DOWN});
+        FALLBACKS.put(ID_POWER_ON, new int[]{ID_POWER_ON, ID_POWER});
+        FALLBACKS.put(ID_POWER_OFF, new int[]{ID_POWER_OFF, ID_POWER});
     }
 
     public interface IrFeedbackListener {

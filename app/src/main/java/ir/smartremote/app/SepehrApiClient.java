@@ -19,9 +19,15 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
 import java.security.SecureRandom;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
+import java.util.Date;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.TimeZone;
 import java.util.TreeMap;
 import java.util.zip.GZIPInputStream;
 
@@ -39,12 +45,15 @@ public class SepehrApiClient {
 
     private static final String SESSION_URL = "https://sepehrtv.ir/api/auth/session";
     private static final String CHANNELS_BASE_URL = "https://sepehrapi.sepehrtv.ir/beta/v0/channels/2";
+    private static final String EPG_BASE_URL = "https://sepehrapi.sepehrtv.ir/beta/v0/epg/tvprogram";
     private static final String CACHE_FILE = "sepehr_channels_cache.json";
 
     private static final String NONCE_CHARS = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
     private static final SecureRandom RANDOM = new SecureRandom();
+    private static final long WARMUP_TTL_MS = 10 * 60 * 1000L;
 
     private final Context context;
+    private volatile long lastWarmupAtMs = 0L;
 
     public SepehrApiClient(Context context) {
         this.context = context.getApplicationContext();
@@ -54,14 +63,40 @@ public class SepehrApiClient {
     }
 
     public String fetchChannelsJson() throws Exception {
-        warmupSession();
+        warmupSessionIfNeeded(true);
 
         Map<String, String> query = new TreeMap<>();
         query.put("page", "1");
         query.put("page_size", "100");
 
         String fullUrl = CHANNELS_BASE_URL + "?page=1&page_size=100";
-        String authHeader = buildOAuthHeader("GET", CHANNELS_BASE_URL, query);
+        String body = executeSignedGet(CHANNELS_BASE_URL, fullUrl, query);
+        saveCachedChannelsJson(body);
+        return body;
+    }
+
+    public String fetchChannelEpgJson(int channelId, String tehranDate) throws Exception {
+        if (channelId <= 0) {
+            throw new IllegalArgumentException("Invalid Sepehr channelId: " + channelId);
+        }
+        warmupSessionIfNeeded(false);
+
+        Map<String, String> query = new TreeMap<>();
+        query.put("channel_id", String.valueOf(channelId));
+        query.put("date", tehranDate);
+        query.put("include_media_resources", "false");
+        query.put("include_details", "true");
+
+        String fullUrl = EPG_BASE_URL
+                + "?channel_id=" + channelId
+                + "&date=" + percentEncode(tehranDate)
+                + "&include_media_resources=false"
+                + "&include_details=true";
+        return executeSignedGet(EPG_BASE_URL, fullUrl, query);
+    }
+
+    private String executeSignedGet(String baseUrl, String fullUrl, Map<String, String> query) throws Exception {
+        String authHeader = buildOAuthHeader("GET", baseUrl, query);
 
         HttpURLConnection conn = null;
         try {
@@ -83,21 +118,24 @@ public class SepehrApiClient {
                 throw new RuntimeException("HTTP " + code);
             }
             String encoding = conn.getContentEncoding();
-            if (encoding != null && encoding.toLowerCase().contains("gzip")) {
+            if (encoding != null && encoding.toLowerCase(Locale.US).contains("gzip")) {
                 stream = new GZIPInputStream(stream);
             }
             String body = readAllUtf8(stream);
             if (code < 200 || code >= 300) {
                 throw new RuntimeException("HTTP " + code + ": " + body.substring(0, Math.min(180, body.length())));
             }
-            saveCachedChannelsJson(body);
             return body;
         } finally {
             if (conn != null) conn.disconnect();
         }
     }
 
-    private void warmupSession() {
+    private synchronized void warmupSessionIfNeeded(boolean force) {
+        long now = System.currentTimeMillis();
+        if (!force && (now - lastWarmupAtMs) < WARMUP_TTL_MS) {
+            return;
+        }
         HttpURLConnection conn = null;
         try {
             conn = (HttpURLConnection) new URL(SESSION_URL).openConnection();
@@ -109,6 +147,7 @@ public class SepehrApiClient {
             conn.setRequestProperty("Accept-Language", "fa-IR");
             conn.setRequestProperty("Referer", "https://sepehrtv.ir/live");
             conn.getResponseCode();
+            lastWarmupAtMs = System.currentTimeMillis();
         } catch (Exception ignored) {
         } finally {
             if (conn != null) conn.disconnect();
@@ -150,6 +189,7 @@ public class SepehrApiClient {
                 String uid = item.optString("uid", "").trim();
                 if (uid.isEmpty()) continue;
 
+                int id = item.optInt("id", 0);
                 String name = item.optString("name", uid);
                 String defaultNum = item.has("number") && !item.isNull("number")
                         ? String.valueOf(item.optInt("number")) : "";
@@ -186,12 +226,162 @@ public class SepehrApiClient {
                     preview = icon;
                 }
 
-                result.add(new ChannelItem(uid, name, defaultNum, program, code, icon, preview, streamSrc));
+                result.add(new ChannelItem(id, uid, name, defaultNum, program, code, icon, preview, streamSrc));
             }
         } catch (Exception e) {
             Log.e(TAG, "Failed to parse channels JSON", e);
         }
         return result;
+    }
+
+    private static class RawSepehrProgram {
+        final String title;
+        final String description;
+        final long startMs;
+        final long endMs;
+        final int durationMin;
+        final int durationSec;
+
+        RawSepehrProgram(String title, String description, long startMs, long endMs, int durationMin, int durationSec) {
+            this.title = title;
+            this.description = description;
+            this.startMs = startMs;
+            this.endMs = endMs;
+            this.durationMin = durationMin;
+            this.durationSec = durationSec;
+        }
+    }
+
+    public static List<EpgProgram> parseChannelEpg(String rawJson) {
+        List<RawSepehrProgram> rawList = new ArrayList<>();
+        try {
+            JSONObject root = new JSONObject(rawJson);
+            JSONArray list = root.optJSONArray("list");
+            if (list == null) list = root.optJSONArray("data");
+            if (list == null) list = root.optJSONArray("programs");
+            if (list == null) return Collections.emptyList();
+
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject item = list.optJSONObject(i);
+                if (item == null) continue;
+
+                String title = cleanJsonString(item.optString("title", ""));
+                if (title.isEmpty()) title = cleanJsonString(item.optString("name", ""));
+                if (title.isEmpty()) continue;
+
+                String desc = cleanJsonString(item.optString("descSummary", ""));
+                if (desc.isEmpty()) desc = cleanJsonString(item.optString("description", ""));
+                if (desc.isEmpty()) desc = cleanJsonString(item.optString("desc", ""));
+                if (desc.isEmpty()) desc = cleanJsonString(item.optString("summary", ""));
+
+                long startMs = parseEpochMs(item, "start");
+                if (startMs <= 0L) startMs = parseEpochMs(item, "startTime");
+                if (startMs <= 0L) continue;
+
+                long endMs = parseEpochMs(item, "end");
+                if (endMs <= 0L) endMs = parseEpochMs(item, "stop");
+                if (endMs <= 0L) endMs = parseEpochMs(item, "endTime");
+
+                int durMin = item.isNull("duration") ? -1 : item.optInt("duration", -1);
+                int durSec = item.isNull("durationSeconds") ? -1 : item.optInt("durationSeconds", -1);
+
+                rawList.add(new RawSepehrProgram(title, desc, startMs, endMs, durMin, durSec));
+            }
+        } catch (Exception e) {
+            Log.e(TAG, "Failed to parse Sepehr EPG JSON", e);
+            return Collections.emptyList();
+        }
+
+        Collections.sort(rawList, new Comparator<RawSepehrProgram>() {
+            @Override
+            public int compare(RawSepehrProgram a, RawSepehrProgram b) {
+                return Long.compare(a.startMs, b.startMs);
+            }
+        });
+
+        List<EpgProgram> result = new ArrayList<>(rawList.size());
+        for (int i = 0; i < rawList.size(); i++) {
+            RawSepehrProgram cur = rawList.get(i);
+            long endMs = cur.endMs;
+            int durSec;
+
+            if (endMs > cur.startMs) {
+                durSec = (int) Math.max(1L, (endMs - cur.startMs) / 1000L);
+            } else if (cur.durationSec > 0) {
+                durSec = cur.durationSec;
+                endMs = cur.startMs + durSec * 1000L;
+            } else if (cur.durationMin > 0) {
+                durSec = cur.durationMin * 60;
+                endMs = cur.startMs + durSec * 1000L;
+            } else {
+                // Missing/zero duration (e.g., short interlude): derive from next program start
+                long nextStart = -1L;
+                for (int j = i + 1; j < rawList.size(); j++) {
+                    if (rawList.get(j).startMs > cur.startMs) {
+                        nextStart = rawList.get(j).startMs;
+                        break;
+                    }
+                }
+                if (nextStart > cur.startMs) {
+                    long gap = Math.min(nextStart - cur.startMs, 30 * 60_000L);
+                    endMs = cur.startMs + Math.max(1000L, gap);
+                } else {
+                    endMs = cur.startMs + 5 * 60_000L;
+                }
+                durSec = (int) Math.max(1L, (endMs - cur.startMs) / 1000L);
+            }
+
+            result.add(new EpgProgram(cur.title, cur.description, cur.startMs, endMs, durSec));
+        }
+        return result;
+    }
+
+    private static String cleanJsonString(String s) {
+        if (s == null) return "";
+        String t = s.trim();
+        return "null".equalsIgnoreCase(t) ? "" : t;
+    }
+
+    private static long parseEpochMs(JSONObject obj, String key) {
+        if (!obj.has(key) || obj.isNull(key)) return -1L;
+        Object raw = obj.opt(key);
+        if (raw instanceof Number) {
+            long v = ((Number) raw).longValue();
+            if (v > 1_000_000_000_000L) return v;
+            if (v > 1_000_000_000L) return v * 1000L;
+            return -1L;
+        }
+        String s = String.valueOf(raw).trim();
+        if (s.isEmpty() || "null".equalsIgnoreCase(s)) return -1L;
+        try {
+            long v = Long.parseLong(s);
+            if (v > 1_000_000_000_000L) return v;
+            if (v > 1_000_000_000L) return v * 1000L;
+        } catch (NumberFormatException ignored) {
+        }
+        // Fallback ISO-8601 attempts (API 21+ compatible, avoiding Java 7 'X' pattern)
+        String normalizedTz = s.replaceAll("([+-]\\d{2}):(\\d{2})$", "$1$2");
+        String[] patterns = new String[]{
+                "yyyy-MM-dd'T'HH:mm:ss.SSSZ",
+                "yyyy-MM-dd'T'HH:mm:ssZ",
+                "yyyy-MM-dd'T'HH:mm:ss.SSS'Z'",
+                "yyyy-MM-dd'T'HH:mm:ss'Z'",
+                "yyyy-MM-dd HH:mm:ss"
+        };
+        for (String pat : patterns) {
+            try {
+                SimpleDateFormat sdf = new SimpleDateFormat(pat, Locale.US);
+                if (pat.endsWith("'Z'")) {
+                    sdf.setTimeZone(TimeZone.getTimeZone("UTC"));
+                } else {
+                    sdf.setTimeZone(ChannelSchedule.TEHRAN_TZ);
+                }
+                Date d = sdf.parse(normalizedTz);
+                if (d != null) return d.getTime();
+            } catch (Exception ignored) {
+            }
+        }
+        return -1L;
     }
 
     public static String buildOAuthHeader(String method, String baseUrl, Map<String, String> queryParams) throws Exception {
@@ -217,7 +407,7 @@ public class SepehrApiClient {
                     .append(percentEncode(entry.getValue()));
         }
 
-        String baseString = method.toUpperCase()
+        String baseString = method.toUpperCase(Locale.US)
                 + "&" + percentEncode(baseUrl)
                 + "&" + percentEncode(paramBuilder.toString());
 

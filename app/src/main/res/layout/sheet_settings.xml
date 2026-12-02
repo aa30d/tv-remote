@@ -1,0 +1,445 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:layoutDirection="rtl"
+    android:orientation="vertical">
+
+    <!-- Header -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_sheet_header"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingHorizontal="18dp"
+        android:paddingVertical="14dp">
+
+        <ImageView
+            android:layout_width="22dp"
+            android:layout_height="22dp"
+            android:layout_marginEnd="10dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_settings"
+            android:tint="#1C5582" />
+
+        <TextView
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="تنظیمات"
+            android:textColor="@color/text_dark"
+            android:textSize="17sp"
+            android:textStyle="bold" />
+
+        <ImageButton
+            android:id="@+id/btnCloseSettingsSheet"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:contentDescription="بستن"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:padding="6dp"
+            android:src="@drawable/ic_close"
+            android:tint="#6B7280" />
+    </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="#E5E7EB" />
+
+    <androidx.core.widget.NestedScrollView
+        android:id="@+id/settingsScrollView"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fillViewport="true"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical"
+            android:padding="16dp">
+
+            <!-- Primary Actions -->
+            <TextView
+                android:id="@+id/btnSettingsEditCodes"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_sheet_btn_white"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center_vertical|start"
+                android:paddingHorizontal="14dp"
+                android:text="ویرایش کد کانال‌ها"
+                android:textColor="@color/text_dark"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnSettingsTvModel"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginBottom="8dp"
+                android:background="@drawable/bg_sheet_btn_white"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center_vertical|start"
+                android:paddingHorizontal="14dp"
+                android:text="مدل تلویزیون: Samsung"
+                android:textColor="@color/text_dark"
+                android:textSize="13sp" />
+
+            <TextView
+                android:id="@+id/btnSettingsDefaultQuality"
+                android:layout_width="match_parent"
+                android:layout_height="44dp"
+                android:layout_marginBottom="14dp"
+                android:background="@drawable/bg_sheet_btn_white"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center_vertical|start"
+                android:paddingHorizontal="14dp"
+                android:text="کیفیت پیش‌فرض پخش: تطبیقی"
+                android:textColor="@color/text_dark"
+                android:textSize="13sp" />
+
+            <!-- Channel Image Source (3 options) -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="منبع تصویر شبکه‌ها:"
+                android:textColor="@color/text_muted"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnSettingsFrameTelewebion"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_sheet_btn_white"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingHorizontal="4dp"
+                    android:text="فریم تلوبیون"
+                    android:textColor="@color/text_dark"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/btnSettingsFrameSepehr"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginHorizontal="2dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_sheet_btn_white"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingHorizontal="4dp"
+                    android:text="فریم سپهر"
+                    android:textColor="@color/text_dark"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/btnSettingsFrameSepehrPreview"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_sheet_btn_white"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:maxLines="2"
+                    android:paddingHorizontal="4dp"
+                    android:text="پیش‌نمایش سپهر"
+                    android:textColor="@color/text_dark"
+                    android:textSize="11.5sp" />
+            </LinearLayout>
+
+            <!-- EPG Source -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="منبع ترجیحی جدول پخش:"
+                android:textColor="@color/text_muted"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:id="@+id/btnSettingsEpgIrib"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginEnd="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_sheet_btn_white"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:text="پایگاه صداوسیما"
+                    android:textColor="@color/text_dark"
+                    android:textSize="12sp" />
+
+                <TextView
+                    android:id="@+id/btnSettingsEpgSepehr"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_marginStart="4dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_sheet_btn_white"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:text="سپهر"
+                    android:textColor="@color/text_dark"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Minimum Program Duration Filter -->
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="6dp"
+                android:text="نادیده گرفتن برنامه‌های کوتاه‌تر از (در کارت شبکه‌ها):"
+                android:textColor="@color/text_muted"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="14dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:id="@+id/chipSettingsDur0"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_chip_default"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="غیرفعال (همه)"
+                        android:textColor="@color/text_dark"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/chipSettingsDur5"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_chip_default"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="۵ دقیقه"
+                        android:textColor="@color/text_dark"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/chipSettingsDur10"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_chip_default"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="۱۰ دقیقه"
+                        android:textColor="@color/text_dark"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/chipSettingsDur15"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_chip_default"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="۱۵ دقیقه"
+                        android:textColor="@color/text_dark"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/chipSettingsDur30"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:layout_marginEnd="6dp"
+                        android:background="@drawable/bg_chip_default"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="۳۰ دقیقه"
+                        android:textColor="@color/text_dark"
+                        android:textSize="11.5sp" />
+
+                    <TextView
+                        android:id="@+id/chipSettingsDur60"
+                        android:layout_width="wrap_content"
+                        android:layout_height="32dp"
+                        android:background="@drawable/bg_chip_default"
+                        android:focusable="true"
+                        android:foreground="@drawable/fg_tv_focus"
+                        android:gravity="center"
+                        android:paddingHorizontal="12dp"
+                        android:text="۶۰ دقیقه"
+                        android:textColor="@color/text_dark"
+                        android:textSize="11.5sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <!-- Toggles -->
+            <CheckBox
+                android:id="@+id/chkSettingsShowNextProgram"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/accent_cyan"
+                android:checked="true"
+                android:text="نمایش برنامه بعدی کنار برنامه فعلی در صفحه اصلی"
+                android:textColor="@color/text_dark"
+                android:textSize="12.5sp" />
+
+            <CheckBox
+                android:id="@+id/chkSettingsTvFocus"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:buttonTint="@color/accent_cyan"
+                android:text="حالت تلویزیون (فوکوس D-Pad)"
+                android:textColor="@color/text_dark"
+                android:textSize="12.5sp" />
+
+            <!-- ================= Reminders (followed programs are managed from the FAB bookmark) ================= -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="1dp"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="#E5E7EB" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:text="یادآور پخش برنامه‌ها"
+                android:textColor="@color/text_dark"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:text="چند دقیقه زودتر اعلان شود؟"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:orientation="horizontal">
+
+                <TextView android:id="@+id/chipLead0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:text="سر وقت" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                <TextView android:id="@+id/chipLead1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:layout_marginHorizontal="2dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:text="۱ دقیقه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                <TextView android:id="@+id/chipLead5" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:layout_marginHorizontal="2dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:text="۵ دقیقه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                <TextView android:id="@+id/chipLead10" android:layout_width="0dp" android:layout_weight="1" android:layout_height="32dp" android:layout_marginStart="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:text="۱۰ دقیقه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+            </LinearLayout>
+
+            <TextView
+                android:id="@+id/btnSettingsNotifySound"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_sheet_btn_white"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center"
+                android:text="صدای اعلان: پیش‌فرض"
+                android:textColor="@color/text_dark"
+                android:textSize="12.5sp" />
+
+            <CheckBox
+                android:id="@+id/chkSettingsNotifyTts"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:buttonTint="@color/accent_cyan"
+                android:text="خواندن نام برنامه با صدای گوشی (TTS)"
+                android:textColor="@color/text_dark"
+                android:textSize="12.5sp" />
+
+            <TextView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="حداقل مدت برنامه برای دنبال‌کردن (برنامه‌های کوتاه‌تر نادیده گرفته می‌شوند)"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView android:id="@+id/chipFollowDur0" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="12dp" android:text="بدون محدودیت" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/chipFollowDur2" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="12dp" android:text="۲ دقیقه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/chipFollowDur5" android:layout_width="wrap_content" android:layout_height="32dp" android:layout_marginEnd="6dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="12dp" android:text="۵ دقیقه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/chipFollowDur10" android:layout_width="wrap_content" android:layout_height="32dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="12dp" android:text="۱۰ دقیقه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <TextView
+                android:id="@+id/btnSettingsBattery"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_sheet_btn_white"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center"
+                android:text="رفع محدودیت باتری برای یادآورها"
+                android:textColor="@color/text_dark"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </androidx.core.widget.NestedScrollView>
+</LinearLayout>

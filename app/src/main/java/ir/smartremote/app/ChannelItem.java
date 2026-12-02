@@ -14,20 +14,28 @@ public class ChannelItem {
         TELEWEBION_MAP.put("ifilmfa", "ifilm");
     }
 
-    public final String uid;          // Sepehr UID (canonical storage key)
+    public final int id;            // Sepehr numeric channel_id
+    public final String uid;        // Sepehr UID (canonical storage key)
     public final String name;
     public final String defaultNumber;
-    public String program;
-    public String code;               // User-editable IR channel code
+    public final String apiProgram; // Fallback program title from Sepehr channels/2
+    public String program;          // Displayed current program title
+    public String nextProgram;      // Displayed next program title/time (if EPG loaded)
+    public int programProgress = -1; // 0..1000 when driven by EPG, -1 otherwise
+    public boolean hasValidEpg = false;
+    public boolean isJustStarted = false; // Red circle for 1 min when program >= minDuration starts
+    public String code;             // User-editable IR channel code
     public String iconUrl;
     public String previewUrl;
     public String sepehrStreamUrl;
 
-    public ChannelItem(String uid, String name, String defaultNumber, String program,
+    public ChannelItem(int id, String uid, String name, String defaultNumber, String program,
                        String code, String iconUrl, String previewUrl, String sepehrStreamUrl) {
+        this.id = id;
         this.uid = uid;
         this.name = name;
         this.defaultNumber = defaultNumber;
+        this.apiProgram = program;
         this.program = program;
         this.code = code;
         this.iconUrl = iconUrl;

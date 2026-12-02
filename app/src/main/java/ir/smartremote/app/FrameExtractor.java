@@ -95,14 +95,14 @@ public class FrameExtractor {
             if (cancelled.get()) return false;
             if (m3u8Url == null || m3u8Url.trim().isEmpty()) continue;
             String referer = m3u8Url.contains("telewebion") ? "https://telewebion.com/" : "https://sepehrtv.ir/";
-            if (captureFromLowestVariant(ch.uid, m3u8Url, referer)) {
+            if (captureFromLowestVariant(ch.uid, preferredSource, m3u8Url, referer)) {
                 return true;
             }
         }
         return false;
     }
 
-    private boolean captureFromLowestVariant(String uid, String m3u8Url, String referer) {
+    private boolean captureFromLowestVariant(String uid, String source, String m3u8Url, String referer) {
         File tmpSeg = null;
         MediaMetadataRetriever mmr = null;
         try {
@@ -154,7 +154,7 @@ public class FrameExtractor {
                 }
             }
 
-            boolean saved = cacheManager.saveCapturedFrame(uid, frame);
+            boolean saved = cacheManager.saveCapturedFrame(uid, source, frame);
             frame.recycle();
             return saved;
         } catch (Exception e) {

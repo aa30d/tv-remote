@@ -1,0 +1,288 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_bottom_sheet"
+    android:layoutDirection="rtl"
+    android:orientation="vertical"
+    android:paddingHorizontal="16dp"
+    android:paddingTop="14dp"
+    android:paddingBottom="12dp">
+
+    <TextView
+        android:id="@+id/txtFollowDialogTitle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="دنبال کردن برنامه"
+        android:textColor="@color/text_dark"
+        android:textSize="16sp"
+        android:textStyle="bold" />
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:text="برنامه‌های هم‌نام در روزها و ساعت‌های انتخابی شناسایی می‌شوند"
+        android:textColor="@color/text_muted"
+        android:textSize="11sp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:maxHeight="400dp"
+        android:scrollbars="vertical">
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical">
+
+            <!-- Channel -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="شبکه"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <TextView
+                android:id="@+id/btnFollowChannel"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input_field"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center_vertical"
+                android:paddingHorizontal="12dp"
+                android:text="همه شبکه‌ها"
+                android:textColor="@color/text_dark"
+                android:textSize="12.5sp" />
+
+            <!-- Rule name -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="نام برنامه"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <EditText
+                android:id="@+id/editFollowName"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input_field"
+                android:hint="نام برای شناسایی این قاعده"
+                android:imeOptions="actionNext"
+                android:inputType="text"
+                android:paddingHorizontal="12dp"
+                android:textColor="@color/text_dark"
+                android:textColorHint="@color/text_muted"
+                android:textSize="12.5sp" />
+
+            <!-- Days -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="روزهای پخش (پیش‌فرض: هر روز)"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <HorizontalScrollView
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:scrollbars="none">
+
+                <LinearLayout
+                    android:id="@+id/followDaysContainer"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal">
+
+                    <TextView android:id="@+id/followDay0" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="شنبه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/followDay1" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="یکشنبه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/followDay2" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="دوشنبه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/followDay3" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="سه‌شنبه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/followDay4" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="چهارشنبه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/followDay5" android:layout_width="wrap_content" android:layout_height="30dp" android:layout_marginEnd="4dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="پنجشنبه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                    <TextView android:id="@+id/followDay6" android:layout_width="wrap_content" android:layout_height="30dp" android:background="@drawable/bg_chip_default" android:focusable="true" android:foreground="@drawable/fg_tv_focus" android:gravity="center" android:paddingHorizontal="10dp" android:text="جمعه" android:textColor="@color/text_dark" android:textSize="11.5sp" />
+                </LinearLayout>
+            </HorizontalScrollView>
+
+            <!-- Time range -->
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:text="ساعت پخش (اختیاری — برای بازه، هر دو را پر کنید)"
+                android:textColor="@color/text_muted"
+                android:textSize="11.5sp" />
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <EditText
+                    android:id="@+id/editFollowStart"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_input_field"
+                    android:hint="از 16:50"
+                    android:imeOptions="actionNext"
+                    android:inputType="time"
+                    android:paddingHorizontal="12dp"
+                    android:textColor="@color/text_dark"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="12.5sp" />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginHorizontal="8dp"
+                    android:text="تا"
+                    android:textColor="@color/text_muted"
+                    android:textSize="12sp" />
+
+                <EditText
+                    android:id="@+id/editFollowEnd"
+                    android:layout_width="0dp"
+                    android:layout_height="40dp"
+                    android:layout_weight="1"
+                    android:background="@drawable/bg_input_field"
+                    android:hint="تا 17:30"
+                    android:imeOptions="actionNext"
+                    android:inputType="time"
+                    android:paddingHorizontal="12dp"
+                    android:textColor="@color/text_dark"
+                    android:textColorHint="@color/text_muted"
+                    android:textSize="12.5sp" />
+            </LinearLayout>
+
+            <!-- Regex -->
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:gravity="center_vertical"
+                android:orientation="horizontal">
+
+                <TextView
+                    android:layout_width="0dp"
+                    android:layout_height="wrap_content"
+                    android:layout_weight="1"
+                    android:text="عبارت منظم نام برنامه"
+                    android:textColor="@color/text_muted"
+                    android:textSize="11.5sp" />
+
+                <TextView
+                    android:id="@+id/btnFollowResetRegex"
+                    android:layout_width="wrap_content"
+                    android:layout_height="28dp"
+                    android:background="@drawable/bg_chip_default"
+                    android:focusable="true"
+                    android:foreground="@drawable/fg_tv_focus"
+                    android:gravity="center"
+                    android:paddingHorizontal="10dp"
+                    android:text="بازسازی خودکار"
+                    android:textColor="@color/text_dark"
+                    android:textSize="10.5sp" />
+            </LinearLayout>
+
+            <EditText
+                android:id="@+id/editFollowRegex"
+                android:layout_width="match_parent"
+                android:layout_height="40dp"
+                android:layout_marginTop="4dp"
+                android:background="@drawable/bg_input_field"
+                android:fontFamily="monospace"
+                android:gravity="start|center_vertical"
+                android:hint="regex"
+                android:imeOptions="actionDone"
+                android:inputType="textNoSuggestions"
+                android:layoutDirection="ltr"
+                android:paddingHorizontal="12dp"
+                android:singleLine="true"
+                android:textColor="@color/text_dark"
+                android:textColorHint="@color/text_muted"
+                android:textSize="12.5sp"
+                android:textDirection="ltr" />
+
+            <TextView
+                android:id="@+id/txtFollowRegexError"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="4dp"
+                android:text=""
+                android:textColor="#DC2626"
+                android:textSize="11sp"
+                android:visibility="gone" />
+
+            <!-- Live preview -->
+            <TextView
+                android:id="@+id/txtFollowPreview"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="10dp"
+                android:background="@drawable/bg_input_field"
+                android:lineSpacingExtra="2dp"
+                android:padding="10dp"
+                android:text="نتیجه تطبیق: —"
+                android:textColor="@color/text_dark"
+                android:textSize="11.5sp" />
+        </LinearLayout>
+    </ScrollView>
+
+    <CheckBox
+        android:id="@+id/chkFollowNotify"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:buttonTint="@color/accent_cyan"
+        android:text="اطلاع‌رسانی هنگام شروع پخش (پیش‌فرض خاموش)"
+        android:textColor="@color/text_dark"
+        android:textSize="12sp" />
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:orientation="horizontal">
+
+        <TextView
+            android:id="@+id/btnFollowCancel"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_marginEnd="6dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_sheet_btn_white"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:gravity="center"
+            android:text="انصراف"
+            android:textColor="@color/text_dark"
+            android:textSize="12.5sp" />
+
+        <TextView
+            android:id="@+id/btnFollowSave"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1.2"
+            android:background="@drawable/bg_sheet_btn_cyan"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:gravity="center"
+            android:text="ذخیره دنبال‌کردن"
+            android:textColor="@color/white"
+            android:textSize="12.5sp"
+            android:textStyle="bold" />
+    </LinearLayout>
+</LinearLayout>
