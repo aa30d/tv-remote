@@ -147,21 +147,28 @@ public class FollowedProgramManager {
 
     /**
      * Keeps only the earliest airing when the same rule repeats on the same
-     * channel within {@link #REPEAT_MERGE_WINDOW_MS} (e.g. "قسمت ۱", a short
-     * break, then "ادامه قسمت ۱").
+     * channel shortly afterwards (e.g. "قسمت ۱", a short break, then
+     * "ادامه قسمت ۱").
+     *
+     * The gap is measured between the <b>end of the previous program</b> and the
+     * <b>start of the new one</b>: if it is under {@link #REPEAT_MERGE_WINDOW_MS}
+     * the new entry is a continuation and is dropped.
      */
     public static List<Airing> mergeRepeats(List<Airing> airings) {
         List<Airing> kept = new ArrayList<>();
         if (airings == null) return kept;
-        java.util.Map<String, Long> lastKept = new java.util.HashMap<>();
+        java.util.Map<String, Long> lastKeptEnd = new java.util.HashMap<>();
         for (Airing airing : airings) {
             String key = (airing.channel != null ? airing.channel.uid : "")
                     + "|" + (airing.rule != null ? airing.rule.id : "");
-            Long previous = lastKept.get(key);
-            if (previous != null && airing.program.startMs - previous < REPEAT_MERGE_WINDOW_MS) {
+            Long previousEnd = lastKeptEnd.get(key);
+            if (previousEnd != null
+                    && airing.program.startMs - previousEnd < REPEAT_MERGE_WINDOW_MS) {
+                // Same programme continuing after an ad break / short insert.
+                lastKeptEnd.put(key, Math.max(previousEnd, airing.program.endMs));
                 continue;
             }
-            lastKept.put(key, airing.program.startMs);
+            lastKeptEnd.put(key, airing.program.endMs);
             kept.add(airing);
         }
         return kept;
@@ -189,7 +196,7 @@ public class FollowedProgramManager {
         List<EpgProgram> out = new ArrayList<>();
         if (rule == null || programs == null) return out;
         int minSeconds = Math.max(0, minDurationMinutes) * 60;
-        long lastKeptStart = -1L;
+        long lastKeptEnd = -1L;
         for (EpgProgram program : programs) {
             if (program == null) continue;
             if (minSeconds > 0 && program.durationSeconds < minSeconds) continue;
@@ -200,8 +207,12 @@ public class FollowedProgramManager {
             boolean titleOk = rule.matchesTitle(program.title);
             boolean timeOk = !requireTime || rule.matchesTime(program);
             if (!titleOk || !timeOk) continue;
-            if (lastKeptStart >= 0 && program.startMs - lastKeptStart < REPEAT_MERGE_WINDOW_MS) continue;
-            lastKeptStart = program.startMs;
+            // Compare the end of the previous match with the start of this one.
+            if (lastKeptEnd >= 0 && program.startMs - lastKeptEnd < REPEAT_MERGE_WINDOW_MS) {
+                lastKeptEnd = Math.max(lastKeptEnd, program.endMs);
+                continue;
+            }
+            lastKeptEnd = program.endMs;
             out.add(program);
         }
         return out;

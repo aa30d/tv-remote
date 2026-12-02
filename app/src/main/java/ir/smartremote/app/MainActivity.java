@@ -2067,16 +2067,17 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         };
 
         final Runnable updateSourceButtons = () -> {
-            ChannelSchedule cached = epgManager.getValidSchedule(activeChannel[0].uid);
-            String shownSource = (cached != null) ? cached.source : desiredSource[0];
             boolean iribSupported = IribConductorClient.isSupported(activeChannel[0].uid);
             if (!iribSupported) {
+                desiredSource[0] = EpgManager.SOURCE_SEPEHR;
                 btnSourceIrib.setText("پایگاه صداوسیما (ناموجود)");
                 btnSourceIrib.setAlpha(0.55f);
                 applyOptionButtonStyle(btnSourceIrib, false);
                 applyOptionButtonStyle(btnSourceSepehr, true);
             } else {
-                boolean iribSelected = EpgManager.SOURCE_IRIB.equals(shownSource);
+                // Highlight the source the user picked (not the cached one) so the
+                // tap is always visible, even when the cached schedule is reused.
+                boolean iribSelected = EpgManager.SOURCE_IRIB.equals(desiredSource[0]);
                 btnSourceIrib.setText("پایگاه صداوسیما");
                 btnSourceIrib.setAlpha(1f);
                 applyOptionButtonStyle(btnSourceIrib, iribSelected);
@@ -2108,7 +2109,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " پنهان") : "";
                 long lastEnd = sched.getLastProgramEndMs();
                 String validUntil = lastEnd > 0 ? EpgProgram.formatTimeHHmm(lastEnd) : "—";
-                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + filterNote);
+                boolean cachedFromOtherSource = desiredSource[0] != null && sched.source != null
+                        && !desiredSource[0].equals(sched.source);
+                String preferNote = cachedFromOtherSource ? " • جدول ذخیره‌شده" : "";
+                txtSubtitle.setText("منبع: " + srcText + " • اعتبار تا " + validUntil + filterNote + preferNote);
                 updateSourceButtons.run();
 
                 loadingView.setVisibility(View.GONE);
@@ -2212,16 +2216,31 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         // is reused as-is (tghe same broadcast schedule), no refetch on every tap.
         btnSourceIrib.setOnClickListener(v -> {
             if (!IribConductorClient.isSupported(activeChannel[0].uid)) {
-                showToast("این شبکه در پایگاه صداوسیما موجود نیست (جدول از سپهر دریافت می‌شود)", false);
+                txtSubtitle.setText("این شبکه در پایگاه صداوسیما موجود نیست؛ جدول از سپهر نمایش داده می‌شود");
                 return;
             }
             desiredSource[0] = EpgManager.SOURCE_IRIB;
-            renderCachedOrFetch[0].run();
+            epgSource = EpgManager.SOURCE_IRIB;
+            prefs.edit().putString(KEY_EPG_SOURCE, epgSource).apply();
+            updateSourceButtons.run();
+            if (shownSchedule[0] != null) {
+                // A fresh schedule is reused (no refetch); just refresh the header row.
+                displaySchedule.show(shownSchedule[0]);
+            } else {
+                renderCachedOrFetch[0].run();
+            }
         });
 
         btnSourceSepehr.setOnClickListener(v -> {
             desiredSource[0] = EpgManager.SOURCE_SEPEHR;
-            renderCachedOrFetch[0].run();
+            epgSource = EpgManager.SOURCE_SEPEHR;
+            prefs.edit().putString(KEY_EPG_SOURCE, epgSource).apply();
+            updateSourceButtons.run();
+            if (shownSchedule[0] != null) {
+                displaySchedule.show(shownSchedule[0]);
+            } else {
+                renderCachedOrFetch[0].run();
+            }
         });
 
         btnRefreshEpg.setOnClickListener(v -> {

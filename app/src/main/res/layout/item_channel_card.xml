@@ -137,6 +137,7 @@
                     android:id="@+id/txtNextProgram"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:minHeight="15dp"
                     android:layout_marginTop="2dp"
                     android:ellipsize="end"
                     android:gravity="start"
@@ -205,7 +206,7 @@
                 android:contentDescription="جدول پخش"
                 android:focusable="true"
                 android:foreground="@drawable/fg_tv_focus"
-                android:padding="12dp"
+                android:padding="7dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_schedule" />
         </LinearLayout>

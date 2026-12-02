@@ -164,12 +164,18 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
             holder.progressCurrentProgram.setVisibility(View.VISIBLE);
             holder.progressCurrentProgram.setProgress(ch.programProgress);
         } else {
-            holder.progressCurrentProgram.setVisibility(View.GONE);
+            // Keep the 3.5dp slot so neighbouring cards in the same grid row
+            // keep identical line spacing (no jumping dividers / text).
+            holder.progressCurrentProgram.setVisibility(View.INVISIBLE);
         }
 
         if (showNextProgram && ch.nextProgram != null && !ch.nextProgram.trim().isEmpty()) {
             holder.txtNextProgram.setText("بعدی: " + ch.nextProgram);
             holder.txtNextProgram.setVisibility(View.VISIBLE);
+        } else if (showNextProgram) {
+            // Reserve the line height so a card without a "next" entry is not shorter.
+            holder.txtNextProgram.setText(" ");
+            holder.txtNextProgram.setVisibility(View.INVISIBLE);
         } else {
             holder.txtNextProgram.setVisibility(View.GONE);
         }
