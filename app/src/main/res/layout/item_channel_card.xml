@@ -38,7 +38,7 @@
                     android:layout_width="match_parent"
                     android:layout_height="match_parent"
                     android:contentDescription="@null"
-                    android:scaleType="centerCrop" />
+                    android:scaleType="fitXY" />
 
                 <!-- Code Badge (top-right in RTL) -->
                 <TextView
@@ -198,13 +198,14 @@
 
             <ImageButton
                 android:id="@+id/btnChannelEpg"
-                android:layout_width="36dp"
+                android:layout_width="0dp"
                 android:layout_height="match_parent"
+                android:layout_weight="1"
                 android:background="@drawable/bg_btn_epg"
                 android:contentDescription="جدول پخش"
                 android:focusable="true"
                 android:foreground="@drawable/fg_tv_focus"
-                android:padding="9dp"
+                android:padding="12dp"
                 android:scaleType="fitCenter"
                 android:src="@drawable/ic_schedule" />
         </LinearLayout>

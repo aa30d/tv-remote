@@ -41,6 +41,7 @@ public class FollowedProgram {
     public int startMinutes;    // -1 = any time, otherwise minutes from Tehran midnight
     public int endMinutes;      // -1 = no upper bound (single start time)
     public String regex;        // regular expression over the program title
+    public boolean notifyEnabled; // notifications are OFF by default
 
     public FollowedProgram() {
         this.id = String.valueOf(System.currentTimeMillis());
@@ -48,6 +49,7 @@ public class FollowedProgram {
         this.startMinutes = -1;
         this.endMinutes = -1;
         this.regex = "";
+        this.notifyEnabled = false;
         this.channelUid = "";
         this.channelName = "";
         this.name = "";
@@ -204,12 +206,14 @@ public class FollowedProgram {
         }
         String cleaned = stripToLettersAndDigits(value);
         if (cleaned.isEmpty()) return "";
+        // Ordinary regex: the tokens only contain letters/digits, so no
+        // \Q...\E quoting is needed (as requested by the user).
         String[] tokens = cleaned.split(" ");
         StringBuilder sb = new StringBuilder();
         for (String token : tokens) {
             if (token.isEmpty()) continue;
             if (sb.length() > 0) sb.append(".*");
-            sb.append(Pattern.quote(token));
+            sb.append(token);
         }
         return sb.toString();
     }
@@ -282,6 +286,7 @@ public class FollowedProgram {
             obj.put("startMinutes", startMinutes);
             obj.put("endMinutes", endMinutes);
             obj.put("regex", regex != null ? regex : "");
+            obj.put("notifyEnabled", notifyEnabled);
         } catch (Exception ignored) {
         }
         return obj;
@@ -298,6 +303,7 @@ public class FollowedProgram {
         rule.startMinutes = obj.optInt("startMinutes", -1);
         rule.endMinutes = obj.optInt("endMinutes", -1);
         rule.regex = obj.optString("regex", "");
+        rule.notifyEnabled = obj.optBoolean("notifyEnabled", false);
         return rule;
     }
 

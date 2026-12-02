@@ -21,4 +21,5 @@
     <color name="white">#FFFFFF</color>
     <color name="black">#000000</color>
     <color name="toast_bg">#E6111827</color>
+    <color name="ic_launcher_background">#000000</color>
 </resources>

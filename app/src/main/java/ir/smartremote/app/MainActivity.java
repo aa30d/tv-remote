@@ -93,9 +93,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private static final String KEY_FRAME_SOURCE = "frame_source"; // telewebion | sepehr | sepehr_preview
     private static final String KEY_EPG_SOURCE = "epg_source"; // iribtv | sepehr
     private static final String KEY_EPG_MIN_DURATION_MIN = "epg_min_duration_min"; // 0,5,10,15,30,60
+    private static final String KEY_FOLLOW_MIN_DURATION_MIN = "follow_min_duration_min"; // default 5
     private static final String KEY_SHOW_NEXT_PROGRAM = "show_next_program";
     private static final String KEY_REMOTE_SIDE = "remote_bar_side"; // right | left
-    private static final String KEY_REMOTE_DOCK = "remote_bar_dock"; // RB | RT | LB | LT
+    private static final String KEY_REMOTE_DOCK = "remote_bar_edge"; // L | R | T | B
+    private static final String KEY_REMOTE_ALONG = "remote_bar_along";
 
     public static final String QUALITY_ADAPTIVE = "adaptive";
     public static final String QUALITY_HIGHEST = "highest";
@@ -128,9 +130,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private String frameSource = ImageCacheManager.MODE_TELEWEBION;
     private String epgSource = EpgManager.SOURCE_IRIB;
     private int epgMinDurationMinutes = 0;
+    private int followMinDurationMinutes = 5;
     private boolean showNextProgram = true;
-    private boolean remoteDockedRight = true;
-    private boolean remoteDockedBottom = true;
+    private int remoteBarEdge = CornerDraggableBar.EDGE_RIGHT;
+    private boolean remoteBarHorizontal = false;
+    private float remoteBarAlongFraction = 0.78f; // 0..1 along the chosen edge
 
     // Followed-programs section inside the settings sheet (null while sheet is closed)
     private LinearLayout containerFollowedAirings;
@@ -283,10 +287,12 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         frameSource = prefs.getString(KEY_FRAME_SOURCE, ImageCacheManager.MODE_TELEWEBION);
         epgSource = prefs.getString(KEY_EPG_SOURCE, EpgManager.SOURCE_IRIB);
         epgMinDurationMinutes = prefs.getInt(KEY_EPG_MIN_DURATION_MIN, 0);
+        followMinDurationMinutes = prefs.getInt(KEY_FOLLOW_MIN_DURATION_MIN, 5);
         showNextProgram = prefs.getBoolean(KEY_SHOW_NEXT_PROGRAM, true);
-        String savedDock = prefs.getString(KEY_REMOTE_DOCK, "RB");
-        remoteDockedRight = savedDock.length() == 0 || savedDock.charAt(0) == 'R';
-        remoteDockedBottom = savedDock.length() < 2 || savedDock.charAt(1) == 'B';
+        remoteBarEdge = parseEdge(prefs.getString(KEY_REMOTE_DOCK, "R"));
+        remoteBarHorizontal = remoteBarEdge == CornerDraggableBar.EDGE_TOP
+                || remoteBarEdge == CornerDraggableBar.EDGE_BOTTOM;
+        remoteBarAlongFraction = prefs.getFloat(KEY_REMOTE_ALONG, 0.78f);
         loadSavedCodes();
 
         EpgReminderReceiver.ensureNotificationChannel(this);
@@ -601,6 +607,54 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         imageCache.expireStaleImages(keep);
     }
 
+    // ==================== FOLLOWED PROGRAMS SHEET (separate drawer) ====================
+
+    private void openFollowedProgramsSheet() {
+        final BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.Theme_SmartRemote_BottomSheetDialog);
+        View view = LayoutInflater.from(this).inflate(R.layout.sheet_follow_manage, null);
+        configureDialogFocus(view);
+        dialog.setContentView(view);
+
+        View scroll = view.findViewById(R.id.followManageScroll);
+        int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.60f);
+        ViewGroup.LayoutParams scrollLp = scroll.getLayoutParams();
+        scrollLp.height = maxH;
+        scroll.setLayoutParams(scrollLp);
+
+        dialog.setOnShowListener(d -> {
+            FrameLayout bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet == null) return;
+            BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+            behavior.setSkipCollapsed(true);
+            behavior.setFitToContents(true);
+            behavior.setDraggable(false);
+            behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+        });
+
+        containerFollowedAirings = view.findViewById(R.id.containerFollowedAirings);
+        containerFollowedRules = view.findViewById(R.id.containerFollowedRules);
+        txtFollowedAiringsEmpty = view.findViewById(R.id.txtFollowedAiringsEmpty);
+        txtFollowedRulesEmpty = view.findViewById(R.id.txtFollowedRulesEmpty);
+
+        TextView subtitle = view.findViewById(R.id.txtFollowManageSubtitle);
+        subtitle.setText("حداقل مدت: " + (followMinDurationMinutes == 0
+                ? "بدون محدودیت" : followMinDurationMinutes + " دقیقه")
+                + " • تکرارهای زیر ۳۰ دقیقه ادغام می‌شوند");
+
+        view.findViewById(R.id.btnCloseFollowManage).setOnClickListener(v -> dialog.dismiss());
+        view.findViewById(R.id.btnFollowManageAdd).setOnClickListener(v ->
+                openFollowProgramDialog(null, null));
+
+        refreshFollowedSections();
+        dialog.setOnDismissListener(d -> {
+            containerFollowedAirings = null;
+            containerFollowedRules = null;
+            txtFollowedAiringsEmpty = null;
+            txtFollowedRulesEmpty = null;
+        });
+        dialog.show();
+    }
+
     // ==================== DEDICATED SETTINGS BOTTOM SHEET ====================
 
     private void openSettingsSheet() {
@@ -609,44 +663,36 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         configureDialogFocus(view);
         dialog.setContentView(view);
 
+        // Keep the sheet anchored at the bottom: cap the scroll area before it is shown
+        // so the dialog never grows to a full-screen panel that looks like it opened at the top.
+        View scrollView = view.findViewById(R.id.settingsScrollView);
+        int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.62f);
+        ViewGroup.LayoutParams scrollLp = scrollView.getLayoutParams();
+        scrollLp.height = maxH;
+        scrollView.setLayoutParams(scrollLp);
+
         dialog.setOnShowListener(d -> {
             FrameLayout bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
-            if (bottomSheet != null) {
-                BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
-                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
-                behavior.setSkipCollapsed(true);
-                behavior.setDraggable(false);
-            }
-        });
-
-        // Cap scroll height neatly on shorter screens
-        View scrollView = view.findViewById(R.id.settingsScrollView);
-        int maxH = Math.round(getResources().getDisplayMetrics().heightPixels * 0.72f);
-        scrollView.post(() -> {
-            if (scrollView.getHeight() > maxH) {
-                ViewGroup.LayoutParams lp = scrollView.getLayoutParams();
-                lp.height = maxH;
-                scrollView.setLayoutParams(lp);
-            }
+            if (bottomSheet == null) return;
+            // Leave a gap above the sheet so it clearly slides up from the bottom.
+            ViewGroup.LayoutParams lp = bottomSheet.getLayoutParams();
+            lp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
+            bottomSheet.setLayoutParams(lp);
+            BottomSheetBehavior<FrameLayout> behavior = BottomSheetBehavior.from(bottomSheet);
+            behavior.setSkipCollapsed(true);
+            behavior.setFitToContents(true);
+            behavior.setDraggable(false);
+            behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
         });
 
         view.findViewById(R.id.btnCloseSettingsSheet).setOnClickListener(v -> dialog.dismiss());
 
-        // ---- Followed programs section (today's air times + edit list) ----
-        containerFollowedAirings = view.findViewById(R.id.containerFollowedAirings);
-        containerFollowedRules = view.findViewById(R.id.containerFollowedRules);
-        txtFollowedAiringsEmpty = view.findViewById(R.id.txtFollowedAiringsEmpty);
-        txtFollowedRulesEmpty = view.findViewById(R.id.txtFollowedRulesEmpty);
-        view.findViewById(R.id.btnSettingsAddFollow).setOnClickListener(v ->
-                openFollowProgramDialog(null, null));
-        view.findViewById(R.id.btnSettingsBattery).setOnClickListener(v -> openBatteryOptimizationSettings());
-        refreshFollowedSections();
-        dialog.setOnDismissListener(d -> {
-            containerFollowedAirings = null;
-            containerFollowedRules = null;
-            txtFollowedAiringsEmpty = null;
-            txtFollowedRulesEmpty = null;
+        // ---- Followed programs: management lives in its own sheet ----
+        view.findViewById(R.id.btnSettingsFollowedPrograms).setOnClickListener(v -> {
+            dialog.dismiss();
+            openFollowedProgramsSheet();
         });
+        view.findViewById(R.id.btnSettingsBattery).setOnClickListener(v -> openBatteryOptimizationSettings());
 
         TextView btnEditCodes = view.findViewById(R.id.btnSettingsEditCodes);
         TextView btnTvModel = view.findViewById(R.id.btnSettingsTvModel);
@@ -658,6 +704,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         TextView btnEpgIrib = view.findViewById(R.id.btnSettingsEpgIrib);
         TextView btnEpgSepehr = view.findViewById(R.id.btnSettingsEpgSepehr);
+
+        TextView followDur0 = view.findViewById(R.id.chipFollowDur0);
+        TextView followDur2 = view.findViewById(R.id.chipFollowDur2);
+        TextView followDur5 = view.findViewById(R.id.chipFollowDur5);
+        TextView followDur10 = view.findViewById(R.id.chipFollowDur10);
 
         TextView chip0 = view.findViewById(R.id.chipSettingsDur0);
         TextView chip5 = view.findViewById(R.id.chipSettingsDur5);
@@ -687,6 +738,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             styleFilterChip(chip15, epgMinDurationMinutes == 15);
             styleFilterChip(chip30, epgMinDurationMinutes == 30);
             styleFilterChip(chip60, epgMinDurationMinutes == 60);
+
+            styleFilterChip(followDur0, followMinDurationMinutes == 0);
+            styleFilterChip(followDur2, followMinDurationMinutes == 2);
+            styleFilterChip(followDur5, followMinDurationMinutes == 5);
+            styleFilterChip(followDur10, followMinDurationMinutes == 10);
 
             chkNext.setChecked(showNextProgram);
             chkTvFocus.setVisibility(isTvDevice() ? View.VISIBLE : View.GONE);
@@ -727,6 +783,23 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             setEpgSource(EpgManager.SOURCE_SEPEHR);
             syncSheet.run();
         });
+
+        View.OnClickListener followDurClick = v -> {
+            int mins = 5;
+            int id = v.getId();
+            if (id == R.id.chipFollowDur0) mins = 0;
+            else if (id == R.id.chipFollowDur2) mins = 2;
+            else if (id == R.id.chipFollowDur5) mins = 5;
+            else if (id == R.id.chipFollowDur10) mins = 10;
+            followMinDurationMinutes = mins;
+            prefs.edit().putInt(KEY_FOLLOW_MIN_DURATION_MIN, mins).apply();
+            syncSheet.run();
+            scheduleFollowedReminders();
+        };
+        followDur0.setOnClickListener(followDurClick);
+        followDur2.setOnClickListener(followDurClick);
+        followDur5.setOnClickListener(followDurClick);
+        followDur10.setOnClickListener(followDurClick);
 
         View.OnClickListener durClick = v -> {
             int mins = 0;
@@ -805,7 +878,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         btnChUp.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_CH_UP));
         btnChDown.setOnClickListener(v -> irManager.sendButtonOnce(IrManager.ID_CH_DOWN));
 
-        remoteBottomBar.setEdgeMarginPx(dp(12));
+        remoteBottomBar.setEdgeMarginPx(dp(10));
         remoteBottomBar.setDragListener(new CornerDraggableBar.DragListener() {
             @Override
             public void onDragStarted() {
@@ -819,8 +892,17 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
 
             @Override
-            public void onDockSettled(boolean dockedRight, boolean dockedBottom, boolean horizontal) {
-                applyRemoteBarDock(dockedRight, dockedBottom, horizontal);
+            public void onEdgeChanged(int edge, boolean horizontal,
+                                      float firstLeft, float firstTop, int firstWidth, int firstHeight,
+                                      float touchX, float touchY) {
+                applyRemoteBarEdge(edge, horizontal);
+                playFlipAnimation(firstLeft, firstTop, firstWidth, firstHeight, touchX, touchY);
+            }
+
+            @Override
+            public void onDragSettled(int edge, boolean horizontal) {
+                applyRemoteBarEdge(edge, horizontal);
+                saveRemoteBarEdge();
                 if (reopenPanelAfterDrag && isRemotePanelOpen) {
                     reopenPanelAfterDrag = false;
                     remotePanelWrapper.setVisibility(View.VISIBLE);
@@ -853,28 +935,72 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
     }
 
+    private static int parseEdge(String raw) {
+        if (raw == null || raw.isEmpty()) return CornerDraggableBar.EDGE_RIGHT;
+        switch (raw.charAt(0)) {
+            case 'L': return CornerDraggableBar.EDGE_LEFT;
+            case 'T': return CornerDraggableBar.EDGE_TOP;
+            case 'B': return CornerDraggableBar.EDGE_BOTTOM;
+            default: return CornerDraggableBar.EDGE_RIGHT;
+        }
+    }
+
+    private static String edgeKey(int edge) {
+        switch (edge) {
+            case CornerDraggableBar.EDGE_LEFT: return "L";
+            case CornerDraggableBar.EDGE_TOP: return "T";
+            case CornerDraggableBar.EDGE_BOTTOM: return "B";
+            default: return "R";
+        }
+    }
+
     private void restoreRemoteBarDock() {
-        String dock = prefs.getString(KEY_REMOTE_DOCK, "RB");
-        boolean right = dock.length() > 0 && dock.charAt(0) == 'R';
-        boolean bottom = dock.length() < 2 || dock.charAt(1) == 'B';
-        applyRemoteBarDock(right, bottom, bottom);
+        applyRemoteBarEdge(remoteBarEdge, remoteBarHorizontal);
+        remoteBottomBar.post(() -> remoteBottomBar.applyAlongOffset(alongOffsetFor(remoteBarEdge)));
+    }
+
+    private void saveRemoteBarEdge() {
+        remoteBarEdge = remoteBottomBar.getEdge();
+        remoteBarHorizontal = remoteBottomBar.isHorizontal();
+        remoteBarAlongFraction = currentAlongFraction();
+        prefs.edit()
+                .putString(KEY_REMOTE_DOCK, edgeKey(remoteBarEdge))
+                .putFloat(KEY_REMOTE_ALONG, remoteBarAlongFraction)
+                .apply();
+    }
+
+    private float currentAlongFraction() {
+        boolean horizontalEdge = remoteBarEdge == CornerDraggableBar.EDGE_TOP
+                || remoteBarEdge == CornerDraggableBar.EDGE_BOTTOM;
+        int extent = horizontalEdge ? getResources().getDisplayMetrics().widthPixels
+                : getResources().getDisplayMetrics().heightPixels;
+        int size = horizontalEdge ? remoteBottomBar.getWidth() : remoteBottomBar.getHeight();
+        int usable = Math.max(1, extent - size - 2 * dp(10));
+        return Math.max(0f, Math.min(1f, remoteBottomBar.getAlongOffset() / usable));
+    }
+
+    private float alongOffsetFor(int edge) {
+        boolean horizontalEdge = edge == CornerDraggableBar.EDGE_TOP || edge == CornerDraggableBar.EDGE_BOTTOM;
+        int extent = horizontalEdge ? getResources().getDisplayMetrics().widthPixels
+                : getResources().getDisplayMetrics().heightPixels;
+        int size = horizontalEdge ? remoteBottomBar.getWidth() : remoteBottomBar.getHeight();
+        int usable = Math.max(0, extent - size - 2 * dp(10));
+        return usable * remoteBarAlongFraction;
     }
 
     /**
-     * Positions and orients the floating bar for the corner it was dropped in.
-     * Bottom corners switch the bar to a horizontal layout.
+     * Anchors the floating bar to one screen edge and switches its orientation
+     * (left/right = vertical, top/bottom = horizontal).
      */
-    private void applyRemoteBarDock(boolean dockedRight, boolean dockedBottom, boolean horizontal) {
-        remoteDockedRight = dockedRight;
-        remoteDockedBottom = dockedBottom;
-        prefs.edit().putString(KEY_REMOTE_DOCK,
-                (dockedRight ? "R" : "L") + (dockedBottom ? "B" : "T")).apply();
+    private void applyRemoteBarEdge(int edge, boolean horizontal) {
+        remoteBarEdge = edge;
+        remoteBarHorizontal = horizontal;
+        remoteBottomBar.setDockState(edge, horizontal);
 
-        int marginEdge = dp(12);
+        int margin = dp(10);
+        int topInset = dp(10) + getStatusBarHeightPx();
         int barThickness = dp(56);
         int gap = dp(8);
-        int bottomGap = dp(18);
-        int topGap = dp(28);
         int screenW = getResources().getDisplayMetrics().widthPixels;
         int screenH = getResources().getDisplayMetrics().heightPixels;
 
@@ -882,12 +1008,15 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         FrameLayout.LayoutParams barLp = (FrameLayout.LayoutParams) remoteBottomBar.getLayoutParams();
         barLp.width = ViewGroup.LayoutParams.WRAP_CONTENT;
         barLp.height = ViewGroup.LayoutParams.WRAP_CONTENT;
-        barLp.gravity = (dockedBottom ? Gravity.BOTTOM : Gravity.TOP)
-                | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
-        barLp.leftMargin = marginEdge;
-        barLp.rightMargin = marginEdge;
-        barLp.bottomMargin = bottomGap;
-        barLp.topMargin = topGap;
+        int verticalGravity = edge == CornerDraggableBar.EDGE_TOP ? Gravity.TOP
+                : edge == CornerDraggableBar.EDGE_BOTTOM ? Gravity.BOTTOM : Gravity.TOP;
+        int horizontalGravity = edge == CornerDraggableBar.EDGE_LEFT ? Gravity.LEFT
+                : edge == CornerDraggableBar.EDGE_RIGHT ? Gravity.RIGHT : Gravity.START;
+        barLp.gravity = verticalGravity | horizontalGravity;
+        barLp.leftMargin = margin;
+        barLp.rightMargin = margin;
+        barLp.topMargin = edge == CornerDraggableBar.EDGE_TOP ? topInset : margin;
+        barLp.bottomMargin = edge == CornerDraggableBar.EDGE_BOTTOM ? dp(14) : margin;
         remoteBottomBar.setLayoutParams(barLp);
 
         // Child spacing follows the bar orientation.
@@ -912,37 +1041,120 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         applyGroupOrientation(findViewById(R.id.remoteVolGroup), horizontal);
         applyGroupOrientation(findViewById(R.id.remoteChannelGroup), horizontal);
 
-        // Expanded panel is placed beside (or above) the bar without leaving the screen.
-        int panelMaxWidth = Math.min(dp(290), Math.max(dp(220),
-                screenW - (2 * marginEdge + barThickness + gap)));
+        // Ellipsis rotates 90 degrees in the horizontal dock (as in the reference).
+        View menu = findViewById(R.id.btnRemoteMenu);
+        if (menu != null) {
+            menu.animate().rotation(horizontal ? 90f : 0f).setDuration(250).start();
+        }
+
+        positionRemotePanel(edge, horizontal, barThickness, gap, screenW, screenH);
+    }
+
+    /** Places the expanded remote panel next to (or above/below) the bar. */
+    private void positionRemotePanel(int edge, boolean horizontal, int barThickness, int gap,
+                                     int screenW, int screenH) {
+        if (remotePanelWrapper == null) return;
+        int margin = dp(10);
+        int panelMaxWidth = Math.min(dp(290),
+                Math.max(dp(220), screenW - (2 * margin + barThickness + gap)));
         FrameLayout.LayoutParams panelLp = (FrameLayout.LayoutParams) remotePanelWrapper.getLayoutParams();
         panelLp.width = panelMaxWidth;
-        panelLp.gravity = (dockedBottom ? Gravity.BOTTOM : Gravity.TOP)
-                | (dockedRight ? Gravity.RIGHT : Gravity.LEFT);
-        panelLp.leftMargin = marginEdge;
-        panelLp.rightMargin = marginEdge;
-        if (horizontal) {
-            // Bar spans the bottom edge: keep the panel above it.
-            panelLp.bottomMargin = bottomGap + barThickness + gap;
-            panelLp.topMargin = topGap;
-        } else {
-            panelLp.bottomMargin = bottomGap;
-            panelLp.topMargin = topGap;
-            if (dockedRight) {
-                panelLp.rightMargin = marginEdge + barThickness + gap;
-            } else {
-                panelLp.leftMargin = marginEdge + barThickness + gap;
-            }
+        panelLp.leftMargin = margin;
+        panelLp.rightMargin = margin;
+        panelLp.topMargin = dp(10) + getStatusBarHeightPx();
+        panelLp.bottomMargin = dp(18);
+
+        switch (edge) {
+            case CornerDraggableBar.EDGE_LEFT:
+                panelLp.gravity = Gravity.TOP | Gravity.LEFT;
+                panelLp.leftMargin = margin + barThickness + gap;
+                panelLp.topMargin = clampPanelTop(remoteBarAlongFraction, screenH);
+                break;
+            case CornerDraggableBar.EDGE_RIGHT:
+                panelLp.gravity = Gravity.TOP | Gravity.RIGHT;
+                panelLp.rightMargin = margin + barThickness + gap;
+                panelLp.topMargin = clampPanelTop(remoteBarAlongFraction, screenH);
+                break;
+            case CornerDraggableBar.EDGE_TOP:
+                panelLp.gravity = Gravity.TOP | Gravity.LEFT;
+                panelLp.topMargin = dp(10) + getStatusBarHeightPx() + barThickness + gap;
+                panelLp.leftMargin = clampPanelLeft(remoteBarAlongFraction, screenW, panelMaxWidth);
+                break;
+            default: // BOTTOM
+                panelLp.gravity = Gravity.BOTTOM | Gravity.LEFT;
+                panelLp.bottomMargin = dp(14) + barThickness + gap;
+                panelLp.leftMargin = clampPanelLeft(remoteBarAlongFraction, screenW, panelMaxWidth);
+                break;
         }
         remotePanelWrapper.setLayoutParams(panelLp);
 
-        // Keep the panel inside the viewport height as well.
         int maxPanelHeight = Math.max(dp(200), screenH - panelLp.topMargin - panelLp.bottomMargin - dp(40));
         if (remotePanelWrapper.getHeight() > maxPanelHeight) {
             ViewGroup.LayoutParams lp = remotePanelWrapper.getLayoutParams();
             lp.height = maxPanelHeight;
             remotePanelWrapper.setLayoutParams(lp);
         }
+    }
+
+    private int clampPanelTop(float fraction, int screenH) {
+        int estimatedPanelH = dp(270);
+        int max = Math.max(dp(80), screenH - estimatedPanelH - dp(24));
+        return (int) Math.max(dp(24), Math.min(max, fraction * (screenH - estimatedPanelH)));
+    }
+
+    private int clampPanelLeft(float fraction, int screenW, int panelWidth) {
+        int max = Math.max(0, screenW - panelWidth - dp(12));
+        return (int) Math.max(dp(10), Math.min(max, fraction * (screenW - panelWidth)));
+    }
+
+    /** FLIP: scale/translate from the old rect into the freshly laid-out one. */
+    private void playFlipAnimation(float firstLeft, float firstTop, int firstWidth, int firstHeight,
+                                   float touchX, float touchY) {
+        remoteBottomBar.post(() -> {
+            int lastW = Math.max(1, remoteBottomBar.getWidth());
+            int lastH = Math.max(1, remoteBottomBar.getHeight());
+            float baseLeft = remoteBottomBar.getLeft();
+            float baseTop = remoteBottomBar.getTop();
+            float scaleX = Math.max(0.05f, firstWidth / (float) lastW);
+            float scaleY = Math.max(0.05f, firstHeight / (float) lastH);
+
+            float targetTx;
+            float targetTy;
+            if (remoteBarEdge == CornerDraggableBar.EDGE_LEFT
+                    || remoteBarEdge == CornerDraggableBar.EDGE_RIGHT) {
+                targetTx = 0f;
+                targetTy = touchY - lastH / 2f - baseTop;
+            } else {
+                targetTy = 0f;
+                targetTx = touchX - lastW / 2f - baseLeft;
+            }
+
+            remoteBottomBar.setPivotX(0f);
+            remoteBottomBar.setPivotY(0f);
+            remoteBottomBar.setScaleX(scaleX);
+            remoteBottomBar.setScaleY(scaleY);
+            remoteBottomBar.setTranslationX(firstLeft - baseLeft);
+            remoteBottomBar.setTranslationY(firstTop - baseTop);
+
+            remoteBottomBar.animate()
+                    .scaleX(1f)
+                    .scaleY(1f)
+                    .translationX(targetTx)
+                    .translationY(targetTy)
+                    .setDuration(350)
+                    .setInterpolator(new android.view.animation.PathInterpolator(0.2f, 0.8f, 0.2f, 1f))
+                    .withEndAction(() -> {
+                        remoteBottomBar.setPivotX(lastW / 2f);
+                        remoteBottomBar.setPivotY(lastH / 2f);
+                        remoteBottomBar.finishFlip();
+                    })
+                    .start();
+        });
+    }
+
+    private int getStatusBarHeightPx() {
+        int id = getResources().getIdentifier("status_bar_height", "dimen", "android");
+        return id > 0 ? getResources().getDimensionPixelSize(id) : dp(24);
     }
 
     /** Lays the icons of one floating pill horizontally or vertically. */
@@ -977,7 +1189,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private void toggleRemotePanel() {
         isRemotePanelOpen = !isRemotePanelOpen;
         if (isRemotePanelOpen) {
-            applyRemoteBarDock(remoteDockedRight, remoteDockedBottom, remoteDockedBottom);
+            applyRemoteBarEdge(remoteBarEdge, remoteBarHorizontal);
             remotePanelWrapper.setVisibility(View.VISIBLE);
             remotePanelWrapper.setAlpha(0f);
             remotePanelWrapper.setTranslationY(24f);
@@ -991,7 +1203,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     @Override
     public void onConfigurationChanged(@NonNull Configuration newConfig) {
         super.onConfigurationChanged(newConfig);
-        remoteBottomBar.post(() -> applyRemoteBarDock(remoteDockedRight, remoteDockedBottom, remoteDockedBottom));
+        remoteBottomBar.post(() -> {
+            applyRemoteBarEdge(remoteBarEdge, remoteBarHorizontal);
+            remoteBottomBar.applyAlongOffset(alongOffsetFor(remoteBarEdge));
+        });
     }
 
     private void setupChannelsGrid() {
@@ -2122,6 +2337,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         final TextView txtError = view.findViewById(R.id.txtFollowRegexError);
         final TextView txtPreview = view.findViewById(R.id.txtFollowPreview);
         TextView btnResetRegex = view.findViewById(R.id.btnFollowResetRegex);
+        final CheckBox chkNotify = view.findViewById(R.id.chkFollowNotify);
         TextView btnCancel = view.findViewById(R.id.btnFollowCancel);
         TextView btnSave = view.findViewById(R.id.btnFollowSave);
 
@@ -2137,6 +2353,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         editName.setText(rule.name);
         editRegex.setText(rule.regex);
+        if (chkNotify != null) {
+            chkNotify.setChecked(rule.notifyEnabled);
+        }
         if (rule.startMinutes >= 0) editStart.setText(FollowedProgram.formatMinutes(rule.startMinutes));
         if (rule.endMinutes >= 0) editEnd.setText(FollowedProgram.formatMinutes(rule.endMinutes));
 
@@ -2171,36 +2390,41 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             }
             txtError.setVisibility(View.GONE);
 
-            // Live match preview against today's cached schedules.
-            int titleMatches = 0;
-            StringBuilder sb = new StringBuilder("نتیجه تطبیق امروز: ");
+            // Live match preview against today's cached schedules (shorter than
+            // the configured minimum duration are ignored and repeats merged).
             List<String> lines = new ArrayList<>();
+            boolean anyChannelHasSchedule = false;
             for (ChannelItem channel : channels) {
                 if (!rule.matchesAllChannels() && !channel.uid.equals(rule.channelUid)) continue;
                 ChannelSchedule sched = epgManager.getValidSchedule(channel.uid);
                 if (sched == null) continue;
-                for (EpgProgram program : sched.programs) {
-                    if (rule.matchesTitle(program.title)) {
-                        titleMatches++;
-                        if (lines.size() < 4) {
-                            lines.add("• " + program.getStartTimeFormatted() + " — " + channel.name
-                                    + ": " + program.title);
-                        }
+                anyChannelHasSchedule = true;
+                List<EpgProgram> matches = followedPrograms.previewMatches(
+                        rule, channel.uid, sched.programs, false, followMinDurationMinutes);
+                for (EpgProgram program : matches) {
+                    if (lines.size() < 6) {
+                        lines.add("• " + program.getStartTimeFormatted() + " — " + channel.name
+                                + ": " + program.title);
                     }
                 }
             }
-            if (titleMatches == 0) {
-                sb.append("برنامه‌ای با این نام پیدا نشد");
+            int titleMatches = lines.size();
+            StringBuilder sb = new StringBuilder("نتیجه تطبیق امروز: ");
+            if (!anyChannelHasSchedule) {
+                sb.append("جدول پخشی برای این شبکه در حافظه نیست");
+            } else if (titleMatches == 0) {
+                sb.append("برنامه‌ای پیدا نشد (برنامه‌های کوتاه‌تر از ")
+                        .append(followMinDurationMinutes).append(" دقیقه و تکرارهای زیر ۳۰ دقیقه نادیده گرفته می‌شوند)");
             } else {
-                sb.append(titleMatches).append(" برنامه").append(
-                        rule.startMinutes >= 0 ? " (فیلتر ساعت «" + rule.describeTime() + "» اعمال می‌شود)" : "");
+                sb.append(titleMatches).append(" برنامه");
+                if (rule.startMinutes >= 0) {
+                    sb.append(" (فیلتر ساعت «").append(rule.describeTime()).append("» اعمال می‌شود)");
+                }
                 for (String line : lines) {
                     sb.append("\n").append(line);
                 }
-                if (titleMatches > lines.size()) {
-                    sb.append("\n…");
-                }
             }
+            sb.append("\nاعلان: ").append(chkNotify.isChecked() ? "فعال" : "خاموش");
             txtPreview.setText(sb.toString());
         };
 
@@ -2262,6 +2486,10 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             refreshPreview.run();
         });
 
+        if (chkNotify != null) {
+            chkNotify.setOnCheckedChangeListener((b, checked) -> refreshPreview.run());
+        }
+
         btnCancel.setOnClickListener(v -> dialog.dismiss());
 
         btnSave.setOnClickListener(v -> {
@@ -2295,14 +2523,21 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 showToast("حداقل یک روز پخش را انتخاب کنید", false);
                 return;
             }
+            rule.notifyEnabled = chkNotify != null && chkNotify.isChecked();
             if (rule.regex.isEmpty() && rule.name.isEmpty()) {
                 showToast("نام برنامه یا عبارت منظم لازم است", false);
                 return;
             }
             followedPrograms.upsert(rule);
-            scheduleFollowedReminders();
+            if (rule.notifyEnabled) {
+                scheduleFollowedReminders();
+            } else {
+                cancelFollowReminders(rule);
+            }
             refreshFollowedSections();
-            showToast("«" + rule.name + "» دنبال می‌شود", true);
+            showToast(rule.notifyEnabled
+                    ? "«" + rule.name + "» دنبال می‌شود و اطلاع‌رسانی فعال است"
+                    : "«" + rule.name + "» دنبال می‌شود (بدون اطلاع‌رسانی)", true);
             dialog.dismiss();
         });
 
@@ -2315,10 +2550,28 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         if (followedPrograms == null || epgManager == null) return;
         long now = System.currentTimeMillis();
         for (FollowedProgramManager.Airing airing
-                : followedPrograms.getUpcomingAirings(channels, epgManager, now)) {
+                : followedPrograms.getUpcomingAirings(channels, epgManager, now, followMinDurationMinutes)) {
             if (airing.program.startMs <= now) continue;
+            // Notifications are opt-in per rule.
+            if (airing.rule == null || !airing.rule.notifyEnabled) continue;
             EpgReminderManager.scheduleReminder(this, airing.channel.uid, airing.channel.name,
                     airing.program.title, airing.program.startMs);
+        }
+    }
+
+    /** Removes already-scheduled alarms of a rule whose notifications were turned off. */
+    private void cancelFollowReminders(FollowedProgram rule) {
+        if (rule == null || epgManager == null) return;
+        long now = System.currentTimeMillis();
+        for (ChannelItem channel : channels) {
+            if (!rule.matchesAllChannels() && !channel.uid.equals(rule.channelUid)) continue;
+            ChannelSchedule schedule = epgManager.getValidSchedule(channel.uid);
+            if (schedule == null) continue;
+            for (EpgProgram program : schedule.programs) {
+                if (program.startMs > now && rule.matchesTitle(program.title) && rule.matchesTime(program)) {
+                    EpgReminderManager.cancelReminder(this, channel.uid, program.startMs);
+                }
+            }
         }
     }
 
@@ -2328,7 +2581,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         containerFollowedAirings.removeAllViews();
         containerFollowedRules.removeAllViews();
 
-        List<FollowedProgramManager.Airing> airings = followedPrograms.getTodayAirings(channels, epgManager);
+        List<FollowedProgramManager.Airing> airings =
+                followedPrograms.getTodayAirings(channels, epgManager, followMinDurationMinutes);
         long now = System.currentTimeMillis();
         for (FollowedProgramManager.Airing airing : airings) {
             View row = LayoutInflater.from(this)
@@ -2364,11 +2618,13 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             String channelLabel = rule.matchesAllChannels()
                     ? "همه شبکه‌ها"
                     : (rule.channelName != null && !rule.channelName.isEmpty() ? rule.channelName : "شبکه");
-            details.setText(channelLabel + " • " + rule.describeDays() + " • " + rule.describeTime());
+            details.setText(channelLabel + " • " + rule.describeDays() + " • " + rule.describeTime()
+                    + " • " + (rule.notifyEnabled ? "اطلاع‌رسانی روشن" : "اطلاع‌رسانی خاموش"));
             btnEdit.setOnClickListener(v -> showFollowRuleEditor(followedPrograms.findById(rule.id) != null
                     ? followedPrograms.findById(rule.id)
                     : rule));
             btnDelete.setOnClickListener(v -> {
+                cancelFollowReminders(rule);
                 followedPrograms.remove(rule.id);
                 refreshFollowedSections();
                 showToast("برنامه از دنبال‌شده‌ها حذف شد", true);

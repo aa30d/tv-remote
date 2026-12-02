@@ -1,9 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- IconaMoon "type" (iconify.design/icon-sets/iconamoon), stroke style -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="24dp"
     android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
     <path
-        android:fillColor="#FFFFFF"
-        android:pathData="M12,2a10,10 0,1 0,0 20a10,10 0,0 0,0 -20zM4,12h16M12,4c2.5,2.3 3.8,5 3.8,8S14.5,17.7 12,20c-2.5,-2.3 -3.8,-5 -3.8,-8S9.5,6.3 12,4z" />
+        android:pathData="M5 7V6a2 2 0 0 1 2-2h5m7 3V6a2 2 0 0 0-2-2h-5m0 0v16m0 0H9m3 0h3"
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
 </vector>

@@ -22,6 +22,9 @@ public class FollowedProgramManager {
     private static final String PREFS_NAME = "followed_programs_prefs";
     private static final String KEY_RULES = "rules_json";
 
+    /** Repeated airings of the same pattern closer than this are merged. */
+    public static final long REPEAT_MERGE_WINDOW_MS = 30L * 60L * 1000L;
+
     /** One concrete airing of a followed rule (rule + channel + program). */
     public static class Airing {
         public final FollowedProgram rule;
@@ -94,12 +97,28 @@ public class FollowedProgramManager {
      * section can show the whole day.
      */
     public List<Airing> getTodayAirings(List<ChannelItem> channels, EpgManager epgManager) {
+        return getTodayAirings(channels, epgManager, 0);
+    }
+
+    /**
+     * Today's airings of every followed rule.
+     *
+     * @param minDurationMinutes programs shorter than this are ignored (the
+     *                           default is 5 minutes; ads and few-second
+     *                           "motion posters" are dropped this way).
+     *
+     * Repeats of the same rule/channel closer than 30 minutes are merged: only
+     * the earliest one is kept (the rest are continuations of it).
+     */
+    public List<Airing> getTodayAirings(List<ChannelItem> channels, EpgManager epgManager,
+                                        int minDurationMinutes) {
         List<Airing> out = new ArrayList<>();
         List<FollowedProgram> rules = load();
         if (rules.isEmpty() || channels == null || epgManager == null) return out;
 
         long dayStart = startOfTodayTehranMs();
         long dayEnd = dayStart + 24L * 60L * 60L * 1000L;
+        int minSeconds = Math.max(0, minDurationMinutes) * 60;
 
         for (ChannelItem channel : channels) {
             if (channel == null) continue;
@@ -107,6 +126,7 @@ public class FollowedProgramManager {
             if (schedule == null) continue;
             for (EpgProgram program : schedule.programs) {
                 if (program.startMs < dayStart || program.startMs >= dayEnd) continue;
+                if (minSeconds > 0 && program.durationSeconds < minSeconds) continue;
                 for (FollowedProgram rule : rules) {
                     if (rule.matches(channel.uid, program)) {
                         out.add(new Airing(rule, channel, program));
@@ -122,12 +142,35 @@ public class FollowedProgramManager {
                 return Long.compare(a.program.startMs, b.program.startMs);
             }
         });
-        return out;
+        return mergeRepeats(out);
+    }
+
+    /**
+     * Keeps only the earliest airing when the same rule repeats on the same
+     * channel within {@link #REPEAT_MERGE_WINDOW_MS} (e.g. "قسمت ۱", a short
+     * break, then "ادامه قسمت ۱").
+     */
+    public static List<Airing> mergeRepeats(List<Airing> airings) {
+        List<Airing> kept = new ArrayList<>();
+        if (airings == null) return kept;
+        java.util.Map<String, Long> lastKept = new java.util.HashMap<>();
+        for (Airing airing : airings) {
+            String key = (airing.channel != null ? airing.channel.uid : "")
+                    + "|" + (airing.rule != null ? airing.rule.id : "");
+            Long previous = lastKept.get(key);
+            if (previous != null && airing.program.startMs - previous < REPEAT_MERGE_WINDOW_MS) {
+                continue;
+            }
+            lastKept.put(key, airing.program.startMs);
+            kept.add(airing);
+        }
+        return kept;
     }
 
     /** Upcoming airings only (used for quick previews and notifications). */
-    public List<Airing> getUpcomingAirings(List<ChannelItem> channels, EpgManager epgManager, long nowMs) {
-        List<Airing> all = getTodayAirings(channels, epgManager);
+    public List<Airing> getUpcomingAirings(List<ChannelItem> channels, EpgManager epgManager,
+                                           long nowMs, int minDurationMinutes) {
+        List<Airing> all = getTodayAirings(channels, epgManager, minDurationMinutes);
         List<Airing> upcoming = new ArrayList<>();
         for (Airing airing : all) {
             if (airing.program.endMs > nowMs) upcoming.add(airing);
@@ -141,18 +184,25 @@ public class FollowedProgramManager {
      * belongs to {@code channelUid}.
      */
     public List<EpgProgram> previewMatches(FollowedProgram rule, String channelUid,
-                                           List<EpgProgram> programs, boolean requireTime) {
+                                           List<EpgProgram> programs, boolean requireTime,
+                                           int minDurationMinutes) {
         List<EpgProgram> out = new ArrayList<>();
         if (rule == null || programs == null) return out;
+        int minSeconds = Math.max(0, minDurationMinutes) * 60;
+        long lastKeptStart = -1L;
         for (EpgProgram program : programs) {
             if (program == null) continue;
+            if (minSeconds > 0 && program.durationSeconds < minSeconds) continue;
             if (!rule.matchesAllChannels() && rule.channelUid != null
                     && !rule.channelUid.equals(channelUid)) {
                 continue;
             }
             boolean titleOk = rule.matchesTitle(program.title);
             boolean timeOk = !requireTime || rule.matchesTime(program);
-            if (titleOk && timeOk) out.add(program);
+            if (!titleOk || !timeOk) continue;
+            if (lastKeptStart >= 0 && program.startMs - lastKeptStart < REPEAT_MERGE_WINDOW_MS) continue;
+            lastKeptStart = program.startMs;
+            out.add(program);
         }
         return out;
     }

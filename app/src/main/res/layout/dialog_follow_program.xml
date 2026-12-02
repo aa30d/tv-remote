@@ -241,10 +241,20 @@
         </LinearLayout>
     </ScrollView>
 
+    <CheckBox
+        android:id="@+id/chkFollowNotify"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:buttonTint="@color/accent_cyan"
+        android:text="اطلاع‌رسانی هنگام شروع پخش (پیش‌فرض خاموش)"
+        android:textColor="@color/text_dark"
+        android:textSize="12sp" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="10dp"
+        android:layout_marginTop="8dp"
         android:orientation="horizontal">
 
         <TextView
