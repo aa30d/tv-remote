@@ -20,12 +20,12 @@
             android:background="@color/bg_primary"
             app:elevation="0dp">
 
-            <!-- Header (scrolls away, NOT sticky) -->
+            <!-- Header (scrolls away, NOT sticky).
+                 No bottom margin: the live player must sit flush under the header. -->
             <LinearLayout
                 android:id="@+id/headerContainer"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="12dp"
                 android:background="@color/header_primary"
                 android:orientation="vertical"
                 android:paddingHorizontal="12dp"

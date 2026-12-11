@@ -42,6 +42,7 @@ public class FollowedProgram {
     public int endMinutes;      // -1 = no upper bound (single start time)
     public String regex;        // regular expression over the program title
     public boolean notifyEnabled; // notifications are OFF by default
+    public boolean dialEnabled;   // auto-dial («بگیر») at air time, OFF by default
 
     public FollowedProgram() {
         this.id = String.valueOf(System.currentTimeMillis());
@@ -50,6 +51,7 @@ public class FollowedProgram {
         this.endMinutes = -1;
         this.regex = "";
         this.notifyEnabled = false;
+        this.dialEnabled = false;
         this.channelUid = "";
         this.channelName = "";
         this.name = "";
@@ -287,6 +289,7 @@ public class FollowedProgram {
             obj.put("endMinutes", endMinutes);
             obj.put("regex", regex != null ? regex : "");
             obj.put("notifyEnabled", notifyEnabled);
+            obj.put("dialEnabled", dialEnabled);
         } catch (Exception ignored) {
         }
         return obj;
@@ -304,6 +307,7 @@ public class FollowedProgram {
         rule.endMinutes = obj.optInt("endMinutes", -1);
         rule.regex = obj.optString("regex", "");
         rule.notifyEnabled = obj.optBoolean("notifyEnabled", false);
+        rule.dialEnabled = obj.optBoolean("dialEnabled", false);
         return rule;
     }
 
