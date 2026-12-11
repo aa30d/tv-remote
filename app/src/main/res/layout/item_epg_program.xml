@@ -92,14 +92,20 @@
 
     </LinearLayout>
 
-    <!-- Broadcast reminder sits right below the airing time -->
+        <!-- Broadcast reminder + auto-dial sit right below the airing time -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="end"
+            android:layout_marginTop="5dp"
+            android:gravity="end"
+            android:orientation="horizontal">
+
         <!-- "خبرم کن" — same alignment, icon on the left as well -->
         <LinearLayout
             android:id="@+id/btnEpgNotify"
             android:layout_width="wrap_content"
             android:layout_height="26dp"
-            android:layout_gravity="end"
-            android:layout_marginTop="5dp"
             android:background="@drawable/bg_chip_default"
             android:focusable="true"
             android:foreground="@drawable/fg_tv_focus"
@@ -124,6 +130,39 @@
                 android:layout_height="13dp"
                 android:contentDescription="@null"
                 android:src="@drawable/ic_bell" />
+        </LinearLayout>
+
+        <!-- "بگیر" — auto-dial the channel number when the program starts -->
+        <LinearLayout
+            android:id="@+id/btnEpgDial"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:layout_marginStart="6dp"
+            android:background="@drawable/bg_chip_default"
+            android:focusable="true"
+            android:foreground="@drawable/fg_tv_focus"
+            android:gravity="center"
+            android:orientation="horizontal"
+            android:paddingHorizontal="9dp"
+            android:visibility="gone">
+
+            <TextView
+                android:id="@+id/txtEpgDialLabel"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="4dp"
+                android:text="بگیر"
+                android:textColor="@color/text_dark"
+                android:textSize="10.5sp"
+                android:textStyle="bold" />
+
+            <ImageView
+                android:id="@+id/imgEpgDialIcon"
+                android:layout_width="13dp"
+                android:layout_height="13dp"
+                android:contentDescription="@null"
+                android:src="@drawable/ic_tune" />
+        </LinearLayout>
         </LinearLayout>
 
     <!-- Title + optional 1-min red circle if just started -->

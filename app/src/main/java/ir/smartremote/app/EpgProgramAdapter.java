@@ -22,6 +22,11 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         void onToggleNotify(EpgProgram program, int position);
     }
 
+    /** «بگیر» — auto-dial the channel when the program starts. */
+    public interface DialListener {
+        void onToggleDial(EpgProgram program, int position);
+    }
+
     public interface FollowListener {
         void onFollow(EpgProgram program, int position);
     }
@@ -35,6 +40,7 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
     private final Set<Integer> expandedPositions = new HashSet<>();
     private final boolean tvFocusEnabled;
     private final NotifyListener notifyListener;
+    private DialListener dialListener;
     private FollowListener followListener;
     private FollowedRuleListener followedRuleListener;
     private List<FollowedProgram> followedRules = new ArrayList<>();
@@ -49,6 +55,10 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
 
     public void setFollowListener(FollowListener followListener) {
         this.followListener = followListener;
+    }
+
+    public void setDialListener(DialListener dialListener) {
+        this.dialListener = dialListener;
     }
 
     public void setFollowedRuleListener(FollowedRuleListener listener) {
@@ -190,6 +200,9 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
             h.progressRow.setVisibility(View.VISIBLE);
             h.progressRow.setProgress(p.getProgressPermille(now));
             h.btnNotify.setVisibility(View.GONE);
+            h.btnNotify.setOnClickListener(null);
+            h.btnDial.setVisibility(View.GONE);
+            h.btnDial.setOnClickListener(null);
         } else {
             h.root.setBackgroundResource(R.drawable.bg_model_default);
             h.root.setAlpha(isPast ? 0.58f : 1f);
@@ -222,6 +235,32 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
                 h.btnNotify.setVisibility(View.GONE);
                 h.btnNotify.setOnClickListener(null);
             }
+
+            // «بگیر» — auto-dial the channel number when the program starts.
+            if (isUpcoming && dialListener != null) {
+                boolean dialScheduled = EpgReminderManager.isDialScheduled(ctx, channelUid, p.startMs);
+                h.btnDial.setVisibility(View.VISIBLE);
+                if (dialScheduled) {
+                    h.btnDial.setBackgroundResource(R.drawable.bg_btn_notify_active);
+                    h.imgDialIcon.setColorFilter(0xFFFFFFFF);
+                    h.txtDialLabel.setText("بگیر فعال");
+                    h.txtDialLabel.setTextColor(0xFFFFFFFF);
+                } else {
+                    h.btnDial.setBackgroundResource(R.drawable.bg_chip_default);
+                    h.imgDialIcon.setColorFilter(0xFF374151);
+                    h.txtDialLabel.setText("بگیر");
+                    h.txtDialLabel.setTextColor(0xFF1F2937);
+                }
+                h.btnDial.setOnClickListener(v -> {
+                    int adapterPos = h.getBindingAdapterPosition();
+                    if (adapterPos != RecyclerView.NO_POSITION) {
+                        dialListener.onToggleDial(p, adapterPos);
+                    }
+                });
+            } else {
+                h.btnDial.setVisibility(View.GONE);
+                h.btnDial.setOnClickListener(null);
+            }
         }
 
         h.root.setOnClickListener(v -> {
@@ -248,6 +287,9 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
         final View btnNotify;
         final ImageView imgNotifyIcon;
         final TextView txtNotifyLabel;
+        final View btnDial;
+        final ImageView imgDialIcon;
+        final TextView txtDialLabel;
         final View dotJustStarted;
         final TextView txtTitle;
         final TextView txtDesc;
@@ -265,6 +307,9 @@ public class EpgProgramAdapter extends RecyclerView.Adapter<EpgProgramAdapter.Ro
             btnNotify = v.findViewById(R.id.btnEpgNotify);
             imgNotifyIcon = v.findViewById(R.id.imgEpgNotifyIcon);
             txtNotifyLabel = v.findViewById(R.id.txtEpgNotifyLabel);
+            btnDial = v.findViewById(R.id.btnEpgDial);
+            imgDialIcon = v.findViewById(R.id.imgEpgDialIcon);
+            txtDialLabel = v.findViewById(R.id.txtEpgDialLabel);
             dotJustStarted = v.findViewById(R.id.dotEpgJustStarted);
             txtTitle = v.findViewById(R.id.txtEpgTitle);
             txtDesc = v.findViewById(R.id.txtEpgDesc);

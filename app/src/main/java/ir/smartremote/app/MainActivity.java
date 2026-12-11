@@ -95,6 +95,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private static final String KEY_EPG_MIN_DURATION_MIN = "epg_min_duration_min"; // 0,5,10,15,30,60
     private static final String KEY_FOLLOW_MIN_DURATION_MIN = "follow_min_duration_min"; // default 5
     private static final String KEY_SHOW_NEXT_PROGRAM = "show_next_program";
+    private static final String KEY_EPG_SHOW_ENDED = "epg_show_ended"; // default: hide ended programs
+    private static final String KEY_FOLLOW_SHOW_ENDED = "follow_show_ended"; // default: hide ended airings
     private static final String KEY_REMOTE_SIDE = "remote_bar_side"; // right | left
     private static final String KEY_REMOTE_DOCK = "remote_bar_edge"; // L | R | T | B
     private static final String KEY_REMOTE_ALONG = "remote_bar_along";
@@ -135,6 +137,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     private int epgMinDurationMinutes = 0;
     private int followMinDurationMinutes = 5;
     private boolean showNextProgram = true;
+    private boolean epgShowEnded = false;
+    private boolean followShowEnded = false;
     private int remoteBarEdge = CornerDraggableBar.EDGE_RIGHT;
     private boolean remoteBarHorizontal = false;
     private float remoteBarAlongFraction = 0.78f; // 0..1 along the chosen edge
@@ -309,6 +313,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         epgMinDurationMinutes = prefs.getInt(KEY_EPG_MIN_DURATION_MIN, 0);
         followMinDurationMinutes = prefs.getInt(KEY_FOLLOW_MIN_DURATION_MIN, 5);
         showNextProgram = prefs.getBoolean(KEY_SHOW_NEXT_PROGRAM, true);
+        epgShowEnded = prefs.getBoolean(KEY_EPG_SHOW_ENDED, false);
+        followShowEnded = prefs.getBoolean(KEY_FOLLOW_SHOW_ENDED, false);
         remoteBarEdge = parseEdge(prefs.getString(KEY_REMOTE_DOCK, "R"));
         remoteBarHorizontal = remoteBarEdge == CornerDraggableBar.EDGE_TOP
                 || remoteBarEdge == CornerDraggableBar.EDGE_BOTTOM;
@@ -668,6 +674,16 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         view.findViewById(R.id.btnFollowManageRules).setOnClickListener(v -> {
             dialog.dismiss();
             openFollowedRulesSheet();
+        });
+
+        // «تمام‌شده‌ها» — today's ended airings are hidden unless toggled on.
+        final TextView btnShowEnded = view.findViewById(R.id.btnFollowShowEnded);
+        styleFilterChip(btnShowEnded, followShowEnded);
+        btnShowEnded.setOnClickListener(v -> {
+            followShowEnded = !followShowEnded;
+            prefs.edit().putBoolean(KEY_FOLLOW_SHOW_ENDED, followShowEnded).apply();
+            styleFilterChip(btnShowEnded, followShowEnded);
+            renderFollowedAirings();
         });
 
         refreshFollowedSections();
@@ -2012,6 +2028,19 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         openEpgSheet(channel);
     }
 
+    /** Long-press on a channel preview: full-screen zoomable viewer. */
+    @Override
+    public void onPreviewLongClick(ChannelItem channel) {
+        if (channel == null) return;
+        final android.app.Dialog dialog = new android.app.Dialog(
+                this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        dialog.setContentView(R.layout.dialog_preview_zoom);
+        ZoomImageView zoomImage = dialog.findViewById(R.id.zoomPreviewImage);
+        imageCache.loadChannelThumbnail(channel, zoomImage);
+        dialog.findViewById(R.id.btnCloseZoom).setOnClickListener(v -> dialog.dismiss());
+        dialog.show();
+    }
+
     // ==================== SEPEHR API REFRESH ====================
 
     private void refreshChannelsFromApi(boolean overwriteCodesFromApi, boolean silent) {
@@ -2082,7 +2111,8 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         }
 
         Runnable doSchedule = () -> {
-            if (EpgReminderManager.scheduleReminder(this, channel.uid, channel.name, program.title, program.startMs)) {
+            if (EpgReminderManager.scheduleReminder(this, channel.uid, channel.name, program.title,
+                    program.startMs, program.endMs)) {
                 onUiUpdated.run();
                 showToast("یادآور برای ساعت " + program.getStartTimeFormatted() + " تنظیم شد", true);
             }
@@ -2096,6 +2126,34 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             return;
         }
         doSchedule.run();
+    }
+
+    /** «بگیر»: dials the channel automatically when the program starts. */
+    private void handleToggleProgramDial(final ChannelItem channel, final EpgProgram program,
+                                         final Runnable onUiUpdated) {
+        if (channel == null || program == null) return;
+        if (program.startMs <= System.currentTimeMillis()) {
+            showToast("این برنامه هم‌اکنون شروع شده یا به پایان رسیده است", false);
+            return;
+        }
+
+        if (EpgReminderManager.isDialScheduled(this, channel.uid, program.startMs)) {
+            EpgReminderManager.cancelDialReminder(this, channel.uid, program.startMs);
+            onUiUpdated.run();
+            showToast("شماره‌گیری خودکار برنامه «" + program.title + "» لغو شد", true);
+            return;
+        }
+
+        if (channel.code == null || channel.code.trim().isEmpty()) {
+            showToast("برای " + channel.name + " کد کانالی ثبت نشده است", false);
+            return;
+        }
+
+        if (EpgReminderManager.scheduleDialReminder(this, channel.uid, channel.name,
+                program.title, program.startMs)) {
+            onUiUpdated.run();
+            showToast("هنگام شروع برنامه، " + channel.name + " به‌صورت خودکار گرفته می‌شود", true);
+        }
     }
 
     private void openEpgSheet(ChannelItem initialChannel) {
@@ -2138,6 +2196,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         TextView chipDur15 = view.findViewById(R.id.chipDur15);
         TextView chipDur30 = view.findViewById(R.id.chipDur30);
         TextView chipDur60 = view.findViewById(R.id.chipDur60);
+        TextView chipShowEnded = view.findViewById(R.id.chipShowEnded);
 
         RecyclerView rvChips = view.findViewById(R.id.rvEpgChannelChips);
         RecyclerView rvPrograms = view.findViewById(R.id.rvEpgPrograms);
@@ -2153,6 +2212,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         final int[] loadGeneration = {0};
         final ChannelSchedule[] shownSchedule = {null};
         final String[] searchQuery = {""};
+        // Number of ended programs at the last render; the sheet tick re-renders
+        // when a program ends so it disappears from the default (hidden) view.
+        final int[] endedSnapshot = {Integer.MIN_VALUE};
 
         rvPrograms.setLayoutManager(new LinearLayoutManager(this));
         rvPrograms.setNestedScrollingEnabled(true);
@@ -2162,6 +2224,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                         () -> programAdapterHolder[0].notifyItemChanged(pos)));
         programAdapterHolder[0].setFollowListener((program, pos) ->
                 openFollowProgramDialog(activeChannel[0], program));
+        programAdapterHolder[0].setDialListener((program, pos) ->
+                handleToggleProgramDial(activeChannel[0], program,
+                        () -> programAdapterHolder[0].notifyItemChanged(pos)));
         programAdapterHolder[0].setFollowedRuleListener(rule -> {
             FollowedProgram fresh = followedPrograms.findById(rule.id);
             showFollowRuleEditor(fresh != null ? fresh : rule);
@@ -2176,6 +2241,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             styleFilterChip(chipDur15, epgMinDurationMinutes == 15);
             styleFilterChip(chipDur30, epgMinDurationMinutes == 30);
             styleFilterChip(chipDur60, epgMinDurationMinutes == 60);
+            styleFilterChip(chipShowEnded, epgShowEnded);
         };
 
         final Runnable updateSourceButtons = () -> {
@@ -2213,15 +2279,27 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 }
                 shownSchedule[0] = sched;
                 programAdapterHolder[0].setFollowedRules(followedPrograms.load());
-                List<EpgProgram> filtered = filterProgramsForDisplay(sched, searchQuery[0]);
+                int[] hiddenCounts = new int[2];
+                List<EpgProgram> filtered = filterProgramsForDisplay(sched, searchQuery[0], hiddenCounts);
                 long now = System.currentTimeMillis();
+                int endedNow = 0;
+                for (EpgProgram p : sched.programs) {
+                    if (p.endMs <= now) endedNow++;
+                }
+                endedSnapshot[0] = endedNow;
                 int scrollTo = programAdapterHolder[0].setPrograms(
                         activeChannel[0].uid, filtered, now, epgMinDurationMinutes);
 
                 String srcText = EpgManager.SOURCE_IRIB.equals(sched.source) ? "پایگاه صداوسیما" : "سپهر";
-                int hiddenCount = (searchQuery[0] == null || searchQuery[0].trim().isEmpty())
-                        ? sched.programs.size() - filtered.size() : 0;
-                String filterNote = hiddenCount > 0 ? (" • " + hiddenCount + " کوتاه پنهان") : "";
+                String filterNote = "";
+                if (searchQuery[0] == null || searchQuery[0].trim().isEmpty()) {
+                    if (hiddenCounts[0] > 0) {
+                        filterNote += " • " + hiddenCounts[0] + " تمام‌شده پنهان";
+                    }
+                    if (hiddenCounts[1] > 0) {
+                        filterNote += " • " + hiddenCounts[1] + " کوتاه پنهان";
+                    }
+                }
                 long lastEnd = sched.getLastProgramEndMs();
                 String validUntil = lastEnd > 0 ? EpgProgram.formatTimeHHmm(lastEnd) : "—";
                 boolean cachedFromOtherSource = desiredSource[0] != null && sched.source != null
@@ -2308,6 +2386,20 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             @Override
             public void run() {
                 if (!dialog.isShowing()) return;
+                // A program just ended: re-render so it is dropped from the list
+                // (ended programs are hidden unless the toggle is on).
+                ChannelSchedule shown = shownSchedule[0];
+                if (shown != null && !epgShowEnded
+                        && (searchQuery[0] == null || searchQuery[0].trim().isEmpty())) {
+                    long nowMs = System.currentTimeMillis();
+                    int endedNow = 0;
+                    for (EpgProgram p : shown.programs) {
+                        if (p.endMs <= nowMs) endedNow++;
+                    }
+                    if (endedNow != endedSnapshot[0]) {
+                        displaySchedule.show(shown);
+                    }
+                }
                 if (rvPrograms.getVisibility() == View.VISIBLE) {
                     programAdapterHolder[0].refreshLiveState();
                 }
@@ -2380,6 +2472,17 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         chipDur30.setOnClickListener(filterClick);
         chipDur60.setOnClickListener(filterClick);
 
+        // «تمام‌شده‌ها» — hidden by default, this chip reveals ended programs.
+        chipShowEnded.setOnClickListener(v -> {
+            epgShowEnded = !epgShowEnded;
+            prefs.edit().putBoolean(KEY_EPG_SHOW_ENDED, epgShowEnded).apply();
+            updateFilterChips.run();
+            ChannelSchedule cur = epgManager.getValidSchedule(activeChannel[0].uid);
+            if (cur != null) {
+                displaySchedule.show(cur);
+            }
+        });
+
         btnRefreshEpg.setOnClickListener(v -> {
             forceNextLoad[0] = true;
             noFallback[0] = false;
@@ -2422,15 +2525,24 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     }
 
     /**
-     * Applies the «حداقل مدت» filter (persisted globally) to the sheet, but never
-     * hides the program that airs right after the one currently on air, plus the
-     * in-sheet search query.
+     * Applies the «حداقل مدت» filter (persisted globally) plus the «تمام‌شده‌ها»
+     * visibility toggle to the sheet. The currently-airing program and the one
+     * right after it are always kept — whatever their length or state — and the
+     * in-sheet search query is applied on top.
+     *
+     * @param hiddenCounts optional {@code int[2]}: [0] = ended programs hidden by
+     *                     the default toggle, [1] = programs hidden by the
+     *                     duration filter (both zero while searching).
      */
-    private List<EpgProgram> filterProgramsForDisplay(ChannelSchedule sched, String query) {
+    private List<EpgProgram> filterProgramsForDisplay(ChannelSchedule sched, String query, int[] hiddenCounts) {
         int minSec = epgMinDurationMinutes > 0 ? epgMinDurationMinutes * 60 : 0;
         long now = System.currentTimeMillis();
+        if (hiddenCounts != null && hiddenCounts.length >= 2) {
+            hiddenCounts[0] = 0;
+            hiddenCounts[1] = 0;
+        }
 
-        // Program right after the current one: always visible, whatever its length.
+        // The current program and the one right after it: always visible, whatever their length.
         EpgProgram immediateNext = null;
         int currentIdx = -1;
         for (int i = 0; i < sched.programs.size(); i++) {
@@ -2449,13 +2561,26 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
 
         List<EpgProgram> filtered = new ArrayList<>();
         for (EpgProgram program : sched.programs) {
-            if (program == immediateNext || minSec <= 0 || program.durationSeconds >= minSec) {
+            boolean isCurrent = program.isActiveAt(now)
+                    || (currentIdx >= 0 && program == sched.programs.get(currentIdx));
+            boolean ended = program.endMs <= now;
+            if (!epgShowEnded && ended && !isCurrent) {
+                if (hiddenCounts != null && hiddenCounts.length >= 2) hiddenCounts[0]++;
+                continue;
+            }
+            if (program == immediateNext || isCurrent || minSec <= 0 || program.durationSeconds >= minSec) {
                 filtered.add(program);
+            } else if (hiddenCounts != null && hiddenCounts.length >= 2) {
+                hiddenCounts[1]++;
             }
         }
 
         String trimmed = query != null ? query.trim() : "";
         if (trimmed.isEmpty()) return filtered;
+        if (hiddenCounts != null && hiddenCounts.length >= 2) {
+            hiddenCounts[0] = 0;
+            hiddenCounts[1] = 0;
+        }
         String needle = FollowedProgram.stripToLettersAndDigits(trimmed);
         if (needle.isEmpty()) return filtered;
         List<EpgProgram> out = new ArrayList<>();
@@ -2523,6 +2648,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         final TextView txtPreview = view.findViewById(R.id.txtFollowPreview);
         TextView btnResetRegex = view.findViewById(R.id.btnFollowResetRegex);
         final CheckBox chkNotify = view.findViewById(R.id.chkFollowNotify);
+        final CheckBox chkDial = view.findViewById(R.id.chkFollowDial);
         TextView btnCancel = view.findViewById(R.id.btnFollowCancel);
         TextView btnSave = view.findViewById(R.id.btnFollowSave);
 
@@ -2540,6 +2666,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         editRegex.setText(rule.regex);
         if (chkNotify != null) {
             chkNotify.setChecked(rule.notifyEnabled);
+        }
+        if (chkDial != null) {
+            chkDial.setChecked(rule.dialEnabled);
         }
         if (rule.startMinutes >= 0) editStart.setText(FollowedProgram.formatMinutes(rule.startMinutes));
         if (rule.endMinutes >= 0) editEnd.setText(FollowedProgram.formatMinutes(rule.endMinutes));
@@ -2610,6 +2739,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 }
             }
             sb.append("\nاعلان: ").append(chkNotify.isChecked() ? "فعال" : "خاموش");
+            sb.append("\nشماره‌گیری خودکار (بگیر): ").append(chkDial.isChecked() ? "فعال" : "خاموش");
             txtPreview.setText(sb.toString());
         };
 
@@ -2674,6 +2804,9 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         if (chkNotify != null) {
             chkNotify.setOnCheckedChangeListener((b, checked) -> refreshPreview.run());
         }
+        if (chkDial != null) {
+            chkDial.setOnCheckedChangeListener((b, checked) -> refreshPreview.run());
+        }
 
         btnCancel.setOnClickListener(v -> dialog.dismiss());
 
@@ -2709,20 +2842,24 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 return;
             }
             rule.notifyEnabled = chkNotify != null && chkNotify.isChecked();
+            rule.dialEnabled = chkDial != null && chkDial.isChecked();
             if (rule.regex.isEmpty() && rule.name.isEmpty()) {
                 showToast("نام برنامه یا عبارت منظم لازم است", false);
                 return;
             }
             followedPrograms.upsert(rule);
-            if (rule.notifyEnabled) {
-                scheduleFollowedReminders();
-            } else {
-                cancelFollowReminders(rule);
-            }
+            // Re-arm every alarm of this rule from its current flags.
+            cancelFollowReminders(rule);
+            scheduleFollowedReminders();
             refreshFollowedSections();
-            showToast(rule.notifyEnabled
-                    ? "«" + rule.name + "» دنبال می‌شود و اطلاع‌رسانی فعال است"
-                    : "«" + rule.name + "» دنبال می‌شود (بدون اطلاع‌رسانی)", true);
+            String modeText = rule.notifyEnabled && rule.dialEnabled
+                    ? "اطلاع‌رسانی و شماره‌گیری خودکار فعال است"
+                    : rule.notifyEnabled
+                    ? "اطلاع‌رسانی فعال است"
+                    : rule.dialEnabled
+                    ? "شماره‌گیری خودکار (بگیر) فعال است"
+                    : "بدون اطلاع‌رسانی";
+            showToast("«" + rule.name + "» دنبال می‌شود و " + modeText, true);
             dialog.dismiss();
         });
 
@@ -2730,22 +2867,33 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         dialog.show();
     }
 
-    /** Schedules «خبرم کن» alarms for today's upcoming followed-program airings. */
+    /** Schedules «خبرم کن» / «بگیر» alarms for today's upcoming followed-program airings. */
     private void scheduleFollowedReminders() {
         if (followedPrograms == null || epgManager == null) return;
         long now = System.currentTimeMillis();
         for (FollowedProgramManager.Airing airing
                 : followedPrograms.getUpcomingAirings(channels, epgManager, now, followMinDurationMinutes)) {
             if (airing.program.startMs <= now) continue;
-            // Notifications are opt-in per rule.
-            if (airing.rule == null || !airing.rule.notifyEnabled) continue;
-            EpgReminderManager.scheduleReminder(this, airing.channel.uid, airing.channel.name,
-                    airing.program.title, airing.program.startMs);
+            if (airing.rule == null) continue;
+            // Notifications and auto-dial are both opt-in per rule.
+            if (airing.rule.notifyEnabled) {
+                EpgReminderManager.scheduleReminder(this, airing.channel.uid, airing.channel.name,
+                        airing.program.title, airing.program.startMs, airing.program.endMs);
+            }
+            if (airing.rule.dialEnabled) {
+                EpgReminderManager.scheduleDialReminder(this, airing.channel.uid, airing.channel.name,
+                        airing.program.title, airing.program.startMs);
+            }
         }
     }
 
     /** Removes already-scheduled alarms of a rule whose notifications were turned off. */
     private void cancelFollowReminders(FollowedProgram rule) {
+        cancelFollowReminders(rule, true, true);
+    }
+
+    /** Removes the notify and/or auto-dial alarms of a rule for upcoming programs. */
+    private void cancelFollowReminders(FollowedProgram rule, boolean cancelNotify, boolean cancelDial) {
         if (rule == null || epgManager == null) return;
         long now = System.currentTimeMillis();
         for (ChannelItem channel : channels) {
@@ -2754,7 +2902,12 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             if (schedule == null) continue;
             for (EpgProgram program : schedule.programs) {
                 if (program.startMs > now && rule.matchesTitle(program.title) && rule.matchesTime(program)) {
-                    EpgReminderManager.cancelReminder(this, channel.uid, program.startMs);
+                    if (cancelNotify) {
+                        EpgReminderManager.cancelReminder(this, channel.uid, program.startMs);
+                    }
+                    if (cancelDial) {
+                        EpgReminderManager.cancelDialReminder(this, channel.uid, program.startMs);
+                    }
                 }
             }
         }
@@ -2774,7 +2927,11 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
         List<FollowedProgramManager.Airing> airings =
                 followedPrograms.getTodayAirings(channels, epgManager, followMinDurationMinutes);
         long now = System.currentTimeMillis();
+        int rendered = 0;
         for (FollowedProgramManager.Airing airing : airings) {
+            // Ended programs are hidden unless the user toggles them back on.
+            if (!followShowEnded && airing.program.endMs <= now) continue;
+            rendered++;
             View row = LayoutInflater.from(this)
                     .inflate(R.layout.item_follow_airing, containerFollowedAirings, false);
             TextView time = row.findViewById(R.id.txtFollowAiringTime);
@@ -2793,7 +2950,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             containerFollowedAirings.addView(row);
         }
         if (txtFollowedAiringsEmpty != null) {
-            txtFollowedAiringsEmpty.setVisibility(airings.isEmpty() ? View.VISIBLE : View.GONE);
+            txtFollowedAiringsEmpty.setVisibility(rendered == 0 ? View.VISIBLE : View.GONE);
         }
     }
 
@@ -2811,6 +2968,7 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
             TextView btnEdit = row.findViewById(R.id.btnFollowRuleEdit);
             TextView btnDelete = row.findViewById(R.id.btnFollowRuleDelete);
             TextView btnNotify = row.findViewById(R.id.btnFollowRuleNotify);
+            TextView btnDial = row.findViewById(R.id.btnFollowRuleDial);
             name.setText(rule.name);
             String channelLabel = rule.matchesAllChannels()
                     ? "همه شبکه‌ها"
@@ -2827,13 +2985,33 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
                 target.notifyEnabled = !target.notifyEnabled;
                 followedPrograms.upsert(target);
                 if (!target.notifyEnabled) {
-                    cancelFollowReminders(target);
+                    cancelFollowReminders(target, true, false);
                 } else {
                     scheduleFollowedReminders();
                 }
                 refreshFollowedSections();
                 showToast(target.notifyEnabled
                         ? "اطلاع‌رسانی این برنامه روشن شد" : "اطلاع‌رسانی این برنامه خاموش شد", true);
+            });
+
+            btnDial.setText(rule.dialEnabled ? "بگیر روشن" : "بگیر خاموش");
+            btnDial.setBackgroundResource(rule.dialEnabled
+                    ? R.drawable.bg_btn_notify_active : R.drawable.bg_chip_default);
+            btnDial.setTextColor(rule.dialEnabled ? 0xFFFFFFFF : 0xFF6B7280);
+            btnDial.setOnClickListener(v -> {
+                FollowedProgram fresh = followedPrograms.findById(rule.id);
+                FollowedProgram target = fresh != null ? fresh : rule;
+                target.dialEnabled = !target.dialEnabled;
+                followedPrograms.upsert(target);
+                if (!target.dialEnabled) {
+                    cancelFollowReminders(target, false, true);
+                } else {
+                    scheduleFollowedReminders();
+                }
+                refreshFollowedSections();
+                showToast(target.dialEnabled
+                        ? "شماره‌گیری خودکار (بگیر) این برنامه روشن شد"
+                        : "شماره‌گیری خودکار (بگیر) این برنامه خاموش شد", true);
             });
             btnEdit.setOnClickListener(v -> showFollowRuleEditor(followedPrograms.findById(rule.id) != null
                     ? followedPrograms.findById(rule.id)
