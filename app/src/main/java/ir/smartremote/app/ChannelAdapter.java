@@ -152,12 +152,17 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
         imageCache.loadChannelLogo(ch, holder.imgLogo);
         bindEpgSection(holder, ch);
 
-        // Holding the preview image enlarges it (pinch-zoom viewer).
+        // Tap = switch the TV to this channel; hold = enlarge (zoomable viewer).
+        // The click listener is required: with only a long-click listener the
+        // view would swallow taps and the dial would never fire.
+        View.OnClickListener previewClick = v -> listener.onDialChannel(ch);
         View.OnLongClickListener previewLongClick = v -> {
             listener.onPreviewLongClick(ch);
             return true;
         };
+        holder.imgThumb.setOnClickListener(previewClick);
         holder.imgThumb.setOnLongClickListener(previewLongClick);
+        holder.thumbContainer.setOnClickListener(previewClick);
         holder.thumbContainer.setOnLongClickListener(previewLongClick);
 
         holder.dialArea.setOnClickListener(v -> listener.onDialChannel(ch));

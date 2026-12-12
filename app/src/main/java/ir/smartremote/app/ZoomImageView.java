@@ -15,8 +15,14 @@ import androidx.appcompat.widget.AppCompatImageView;
 
 /**
  * Full-screen preview image with pinch-to-zoom, one-finger pan and
- * double-tap zoom toggle. The image always starts fitted (contain) and the
- * user zoom factor is clamped between 1x and {@link #MAX_USER_SCALE}.
+ * double-tap zoom toggle. The image starts fitted (contain); the user zoom
+ * factor is clamped between 1x and {@link #MAX_USER_SCALE}.
+ *
+ * <p>Matrix convention (same idiom as PhotoView): {@code userMatrix} is a
+ * view-space transform applied on top of the fit matrix, built only with
+ * {@code post*} calls — {@code postX(N)} means "apply N to the output of the
+ * current matrix". The displayed matrix is {@code userMatrix ∘ baseMatrix},
+ * composed as {@code set(base); postConcat(user)}.</p>
  */
 public class ZoomImageView extends AppCompatImageView {
 
@@ -25,7 +31,7 @@ public class ZoomImageView extends AppCompatImageView {
 
     /** Maps drawable space to view space at "fit" (contain). */
     private final Matrix baseMatrix = new Matrix();
-    /** User zoom/pan applied on top of {@link #baseMatrix}. */
+    /** User zoom/pan in view space, applied on top of {@link #baseMatrix}. */
     private final Matrix userMatrix = new Matrix();
     private final Matrix scratch = new Matrix();
     private final float[] matrixValues = new float[9];
@@ -37,6 +43,9 @@ public class ZoomImageView extends AppCompatImageView {
     private float lastTouchX, lastTouchY;
     private int activePointerId = MotionEvent.INVALID_POINTER_ID;
     private int lastBaseW = -1, lastBaseH = -1;
+
+    /** Extra single-tap action (e.g. "switch the TV to this channel"). */
+    private Runnable onSingleTapListener;
 
     public ZoomImageView(Context context) {
         this(context, null);
@@ -70,6 +79,15 @@ public class ZoomImageView extends AppCompatImageView {
             }
 
             @Override
+            public boolean onSingleTapConfirmed(MotionEvent e) {
+                if (onSingleTapListener != null) {
+                    onSingleTapListener.run();
+                    return true;
+                }
+                return false;
+            }
+
+            @Override
             public boolean onDoubleTap(MotionEvent e) {
                 if (userScale > 1.05f) {
                     resetUserTransform();
@@ -92,6 +110,11 @@ public class ZoomImageView extends AppCompatImageView {
                 }
             }
         });
+    }
+
+    /** Invoked on a confirmed single tap (never while pinching or double-tapping). */
+    public void setOnSingleTapListener(Runnable listener) {
+        this.onSingleTapListener = listener;
     }
 
     @Override
@@ -135,9 +158,10 @@ public class ZoomImageView extends AppCompatImageView {
         applyMatrix();
     }
 
+    /** display = user ∘ base (base first — the fit — then the user's zoom/pan). */
     private void applyMatrix() {
-        scratch.set(userMatrix);
-        scratch.postConcat(baseMatrix);
+        scratch.set(baseMatrix);
+        scratch.postConcat(userMatrix);
         setImageMatrix(scratch);
     }
 
@@ -148,14 +172,9 @@ public class ZoomImageView extends AppCompatImageView {
         factor = newScale / Math.max(userScale, 0.0001f);
         if (Math.abs(factor - 1f) < 0.0001f) return;
         userScale = newScale;
-
-        // Keep the view-space focal point fixed: user' = T(f)·S·T(-f)·user.
-        scratch.reset();
-        scratch.postTranslate(-fx, -fy);
-        scratch.postScale(factor, factor);
-        scratch.postTranslate(fx, fy);
-        scratch.postConcat(userMatrix);
-        userMatrix.set(scratch);
+        // Scale about the view-space focal point, applied on top of the current
+        // user transform (same idiom as PhotoView).
+        userMatrix.postScale(factor, factor, fx, fy);
         clampUserMatrix();
         applyMatrix();
     }
@@ -176,8 +195,8 @@ public class ZoomImageView extends AppCompatImageView {
         int vh = getHeight() - getPaddingTop() - getPaddingBottom();
         if (d == null || vw <= 0 || vh <= 0) return;
 
-        scratch.set(userMatrix);
-        scratch.postConcat(baseMatrix);
+        scratch.set(baseMatrix);
+        scratch.postConcat(userMatrix);
         RectF rect = new RectF(0, 0, d.getIntrinsicWidth(), d.getIntrinsicHeight());
         scratch.mapRect(rect);
 
@@ -200,20 +219,11 @@ public class ZoomImageView extends AppCompatImageView {
             userMatrix.postTranslate(dx, dy);
         }
 
-        // Guard against float drift: re-extract the current scale and keep it in sync.
-        scratch.set(userMatrix);
-        scratch.postConcat(baseMatrix);
-        scratch.getValues(matrixValues);
-        float compositeScale = (float) Math.sqrt(
+        // Guard against float drift: re-extract the user scale and keep it in sync.
+        userMatrix.getValues(matrixValues);
+        userScale = clamp((float) Math.sqrt(
                 matrixValues[Matrix.MSCALE_X] * matrixValues[Matrix.MSCALE_X]
-                        + matrixValues[Matrix.MSKEW_Y] * matrixValues[Matrix.MSKEW_Y]);
-        baseMatrix.getValues(matrixValues);
-        float baseScale = (float) Math.sqrt(
-                matrixValues[Matrix.MSCALE_X] * matrixValues[Matrix.MSCALE_X]
-                        + matrixValues[Matrix.MSKEW_Y] * matrixValues[Matrix.MSKEW_Y]);
-        if (baseScale > 0f) {
-            userScale = clamp(compositeScale / baseScale, 1f, MAX_USER_SCALE);
-        }
+                        + matrixValues[Matrix.MSKEW_Y] * matrixValues[Matrix.MSKEW_Y]), 1f, MAX_USER_SCALE);
     }
 
     private static float clamp(float v, float min, float max) {
@@ -223,7 +233,6 @@ public class ZoomImageView extends AppCompatImageView {
     @SuppressLint("ClickableViewAccessibility")
     @Override
     public boolean onTouchEvent(MotionEvent event) {
-        if (getDrawable() == null) return super.onTouchEvent(event);
         scaleDetector.onTouchEvent(event);
         gestureDetector.onTouchEvent(event);
 

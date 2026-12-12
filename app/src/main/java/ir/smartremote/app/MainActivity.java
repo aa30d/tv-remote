@@ -2033,10 +2033,19 @@ public class MainActivity extends AppCompatActivity implements ChannelAdapter.Li
     public void onPreviewLongClick(ChannelItem channel) {
         if (channel == null) return;
         final android.app.Dialog dialog = new android.app.Dialog(
-                this, android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+                this, android.R.style.Theme_Translucent_NoTitleBar_Fullscreen);
         dialog.setContentView(R.layout.dialog_preview_zoom);
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setBackgroundDrawableResource(android.R.color.transparent);
+        }
         ZoomImageView zoomImage = dialog.findViewById(R.id.zoomPreviewImage);
         imageCache.loadChannelThumbnail(channel, zoomImage);
+        zoomImage.setBackgroundColor(0x00000000);
+        // A single tap on the enlarged image switches the TV to this channel.
+        zoomImage.setOnSingleTapListener(() -> {
+            dialog.dismiss();
+            onDialChannel(channel);
+        });
         dialog.findViewById(R.id.btnCloseZoom).setOnClickListener(v -> dialog.dismiss());
         dialog.show();
     }
