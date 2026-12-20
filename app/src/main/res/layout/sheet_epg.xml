@@ -236,6 +236,21 @@
                 android:text="۶۰+ د"
                 android:textColor="@color/text_dark"
                 android:textSize="11.5sp" />
+
+            <TextView
+                android:id="@+id/chipShowEnded"
+                android:layout_width="wrap_content"
+                android:layout_height="28dp"
+                android:layout_marginStart="6dp"
+                android:layout_marginEnd="5dp"
+                android:background="@drawable/bg_chip_default"
+                android:focusable="true"
+                android:foreground="@drawable/fg_tv_focus"
+                android:gravity="center"
+                android:paddingHorizontal="10dp"
+                android:text="تمام‌شده‌ها"
+                android:textColor="@color/text_dark"
+                android:textSize="11.5sp" />
         </LinearLayout>
     </HorizontalScrollView>
 

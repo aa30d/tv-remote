@@ -25,6 +25,8 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
         void onDialChannel(ChannelItem channel);
         void onPlayStream(ChannelItem channel, String source);
         void onOpenEpg(ChannelItem channel);
+        /** Long-press on the channel preview image: open the zoomable viewer. */
+        void onPreviewLongClick(ChannelItem channel);
     }
 
     private final List<ChannelItem> channels = new ArrayList<>();
@@ -150,6 +152,19 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
         imageCache.loadChannelLogo(ch, holder.imgLogo);
         bindEpgSection(holder, ch);
 
+        // Tap = switch the TV to this channel; hold = enlarge (zoomable viewer).
+        // The click listener is required: with only a long-click listener the
+        // view would swallow taps and the dial would never fire.
+        View.OnClickListener previewClick = v -> listener.onDialChannel(ch);
+        View.OnLongClickListener previewLongClick = v -> {
+            listener.onPreviewLongClick(ch);
+            return true;
+        };
+        holder.imgThumb.setOnClickListener(previewClick);
+        holder.imgThumb.setOnLongClickListener(previewLongClick);
+        holder.thumbContainer.setOnClickListener(previewClick);
+        holder.thumbContainer.setOnLongClickListener(previewLongClick);
+
         holder.dialArea.setOnClickListener(v -> listener.onDialChannel(ch));
         holder.btnTelewebion.setOnClickListener(v -> listener.onPlayStream(ch, "telewebion"));
         holder.btnSepehr.setOnClickListener(v -> listener.onPlayStream(ch, "sepehr"));
@@ -157,7 +172,10 @@ public class ChannelAdapter extends RecyclerView.Adapter<ChannelAdapter.ChannelV
     }
 
     private void bindEpgSection(ChannelVH holder, ChannelItem ch) {
-        holder.txtProgram.setText(ch.program);
+        // The current program line is always visible (like the "بعدی" line):
+        // keep the row height and show a dash when nothing is known yet.
+        String current = ch.program != null && !ch.program.trim().isEmpty() ? ch.program : "—";
+        holder.txtProgram.setText(current);
         holder.dotJustStarted.setVisibility(ch.hasValidEpg && ch.isJustStarted ? View.VISIBLE : View.GONE);
 
         if (ch.hasValidEpg && ch.programProgress >= 0) {

@@ -12,9 +12,17 @@ import android.util.Log;
 import androidx.core.app.NotificationCompat;
 import androidx.core.app.NotificationManagerCompat;
 
+import ir.smartremote.app.ir.IrManager;
+
 public class EpgReminderReceiver extends BroadcastReceiver {
     private static final String TAG = "EpgReminderReceiver";
     public static final String ACTION_PROGRAM_REMINDER = "ir.smartremote.app.ACTION_PROGRAM_REMINDER";
+    /** «بگیر» notification button: dial the channel right now. */
+    public static final String ACTION_DIAL_NOW = "ir.smartremote.app.ACTION_DIAL_NOW";
+    /** Scheduled «بگیر» reminder: dial the channel when the program starts. */
+    public static final String ACTION_AUTO_DIAL = "ir.smartremote.app.ACTION_AUTO_DIAL";
+    /** Fires at program end and removes the reminder notification. */
+    public static final String ACTION_DISMISS_NOTIFICATION = "ir.smartremote.app.ACTION_DISMISS_NOTIFICATION";
     public static final String CHANNEL_ID_PREFIX = "epg_program_reminders";
     public static final String EXTRA_OPEN_CHANNEL_UID = "extra_open_channel_uid";
 
@@ -29,6 +37,35 @@ public class EpgReminderReceiver extends BroadcastReceiver {
             return;
         }
 
+        if (EpgReminderReceiver.ACTION_DISMISS_NOTIFICATION.equals(action)) {
+            int notifId = intent.getIntExtra(EpgReminderManager.EXTRA_NOTIF_ID, -1);
+            if (notifId >= 0) {
+                NotificationManagerCompat.from(context).cancel(notifId);
+            }
+            return;
+        }
+
+        if (ACTION_DIAL_NOW.equals(action)) {
+            String uid = intent.getStringExtra(EpgReminderManager.EXTRA_UID);
+            dialChannel(context, uid);
+            // The «بگیر» button replaces the reminder: dismiss the notification.
+            int notifId = intent.getIntExtra(EpgReminderManager.EXTRA_NOTIF_ID, -1);
+            if (notifId >= 0) {
+                NotificationManagerCompat.from(context).cancel(notifId);
+            }
+            return;
+        }
+
+        if (ACTION_AUTO_DIAL.equals(action)) {
+            String key = intent.getStringExtra(EpgReminderManager.EXTRA_KEY);
+            if (key != null && !key.isEmpty()) {
+                EpgReminderManager.removeDialRecord(context, key);
+            }
+            String uid = intent.getStringExtra(EpgReminderManager.EXTRA_UID);
+            dialChannel(context, uid);
+            return;
+        }
+
         String key = intent.getStringExtra(EpgReminderManager.EXTRA_KEY);
         if (key != null && !key.isEmpty()) {
             EpgReminderManager.removeReminderRecord(context, key);
@@ -38,6 +75,7 @@ public class EpgReminderReceiver extends BroadcastReceiver {
         String channelName = intent.getStringExtra(EpgReminderManager.EXTRA_CHANNEL_NAME);
         String title = intent.getStringExtra(EpgReminderManager.EXTRA_TITLE);
         String startTime = intent.getStringExtra(EpgReminderManager.EXTRA_START_TIME);
+        long endMs = intent.getLongExtra(EpgReminderManager.EXTRA_END_MS, 0L);
 
         if (channelName == null || channelName.isEmpty()) channelName = "شبکه تلویزیونی";
         if (title == null || title.isEmpty()) title = "برنامه مورد نظر";
@@ -64,6 +102,14 @@ public class EpgReminderReceiver extends BroadcastReceiver {
         int notifId = (key != null && !key.isEmpty()) ? key.hashCode() : (int) System.currentTimeMillis();
         PendingIntent contentPi = PendingIntent.getActivity(context, notifId, openIntent, piFlags);
 
+        // «بگیر» action: tune the TV to this channel immediately.
+        Intent dialIntent = new Intent(context.getApplicationContext(), EpgReminderReceiver.class);
+        dialIntent.setAction(ACTION_DIAL_NOW);
+        dialIntent.putExtra(EpgReminderManager.EXTRA_UID, uid);
+        dialIntent.putExtra(EpgReminderManager.EXTRA_NOTIF_ID, notifId);
+        PendingIntent dialPi = PendingIntent.getBroadcast(context.getApplicationContext(),
+                notifId ^ 0xD1, dialIntent, piFlags);
+
         String body = (startTime != null && !startTime.isEmpty())
                 ? (title + " • ساعت " + startTime)
                 : title;
@@ -83,7 +129,14 @@ public class EpgReminderReceiver extends BroadcastReceiver {
                 .setVibrate(new long[]{0L, 400L, 200L, 400L})
                 .setLights(0xFF00B0F0, 1000, 1000)
                 .setAutoCancel(true)
-                .setContentIntent(contentPi);
+                .setContentIntent(contentPi)
+                .addAction(R.drawable.ic_tune, "بگیر", dialPi);
+
+        // Auto-remove the notification when the program ends.
+        if (endMs > now) {
+            builder.setTimeoutAfter(endMs - now);
+            EpgReminderManager.scheduleAutoCancelAlarm(context, notifId, endMs);
+        }
 
         if (silent) {
             builder.setSound(null);
@@ -112,6 +165,37 @@ public class EpgReminderReceiver extends BroadcastReceiver {
         if (ttsEnabled) {
             TtsSpeaker.speak(context, "برنامه " + title + " در شبکه " + channelName + " " + leadText + " شروع می‌شود");
         }
+    }
+
+    /**
+     * Sends the saved IR channel code of {@code uid} (auto-dial / «بگیر»).
+     * Runs on a background thread under {@code goAsync()} so the IR digit
+     * sequence can finish before the broadcast is recycled.
+     */
+    private void dialChannel(final Context context, final String uid) {
+        final String code = EpgReminderManager.loadChannelCode(context, uid);
+        if (code == null || code.isEmpty()) {
+            Log.w(TAG, "No channel code saved for uid=" + uid + ", skipping auto-dial");
+            return;
+        }
+        final PendingResult result = goAsync();
+        new Thread(() -> {
+            try {
+                IrManager ir = new IrManager(context.getApplicationContext());
+                ir.dialCode(code);
+                // dialCode() sends asynchronously with inter-digit gaps; give it
+                // enough wall time before tearing the IR thread down again.
+                try {
+                    Thread.sleep(4000L);
+                } catch (InterruptedException ignored) {
+                }
+                ir.release();
+            } catch (Exception e) {
+                Log.w(TAG, "Auto-dial failed", e);
+            } finally {
+                result.finish();
+            }
+        }, "smartremote-auto-dial").start();
     }
 
     /** Channel id derived from the sound settings (channel sounds are immutable). */
